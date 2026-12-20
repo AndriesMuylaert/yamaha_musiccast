@@ -71,6 +71,21 @@ entities:
 
 Entities that a device does not support (for example the tuner ones on a MusicCast 20) do not exist; remove those rows.
 
+In an *entities* card a button entity is shown as a "Press" text button. For a large icon-only power button (the `mdi:power` symbol) use a button card:
+
+```yaml
+type: button
+entity: button.living_power
+icon: mdi:power
+show_name: false
+show_state: false
+tap_action:
+  action: perform-action
+  perform_action: button.press
+  target:
+    entity_id: button.living_power
+```
+
 ### Preset numbers
 
 `num` is the **position in the receiver's preset list, counted from 1** – not the station number that `getPresetInfo` shows. Example from a Belgian DAB receiver:
