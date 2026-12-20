@@ -183,7 +183,7 @@
     },
     "get_status": {
       "name": "Get zone status",
-      "description": "<zone>/getStatus: power, volume, mute, input and sound program.",
+      "description": "[zone]/getStatus: power, volume, mute, input and sound program.",
       "fields": {
         "zone": {
           "name": "Zone",
@@ -193,7 +193,7 @@
     },
     "set_power": {
       "name": "Set power",
-      "description": "<zone>/setPower: switch a zone on, to standby, or toggle it.",
+      "description": "[zone]/setPower: switch a zone on, to standby, or toggle it.",
       "fields": {
         "zone": {
           "name": "Zone",
@@ -207,7 +207,7 @@
     },
     "set_input": {
       "name": "Set input",
-      "description": "<zone>/setInput: select an input, for example tuner, net_radio, spotify, hdmi1. See get_features for the list of your receiver.",
+      "description": "[zone]/setInput: select an input, for example tuner, net_radio, spotify, hdmi1. See get_features for the list of your receiver.",
       "fields": {
         "zone": {
           "name": "Zone",
@@ -221,7 +221,7 @@
     },
     "set_volume": {
       "name": "Set volume",
-      "description": "<zone>/setVolume: set an absolute volume value, or step up/down. Give either a volume or a direction.",
+      "description": "[zone]/setVolume: set an absolute volume value, or step up/down. Give either a volume or a direction.",
       "fields": {
         "zone": {
           "name": "Zone",
@@ -243,7 +243,7 @@
     },
     "set_mute": {
       "name": "Set mute",
-      "description": "<zone>/setMute: mute or unmute a zone.",
+      "description": "[zone]/setMute: mute or unmute a zone.",
       "fields": {
         "zone": {
           "name": "Zone",
