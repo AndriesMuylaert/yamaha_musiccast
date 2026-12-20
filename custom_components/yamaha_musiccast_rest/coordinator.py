@@ -134,6 +134,13 @@ class MusicCastRestCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._netusb_presets_read_at: float | None = None
         self._device_info: dict[str, Any] = {}
 
+    def apply_status(self, **changes: Any) -> None:
+        """Show a just-sent command right away (the next poll confirms it)."""
+        if not self.data:
+            return
+        status = {**(self.data.get("status") or {}), **changes}
+        self.async_set_updated_data({**self.data, "status": status})
+
     @staticmethod
     def _stale(read_at: float | None) -> bool:
         return read_at is None or time.monotonic() - read_at > PRESET_REFRESH_SECONDS

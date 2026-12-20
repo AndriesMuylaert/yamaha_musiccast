@@ -416,3 +416,67 @@ async def test_area_target_selects_only_the_devices_in_it(
     assert calls_to(aioclient_mock, "tuner/recallPreset", SPEAKER_HOST) == []
     await hass.config_entries.async_unload(rx.entry_id)
     await hass.config_entries.async_unload(sp.entry_id)
+
+
+# ------------------------------------------------------------------- controls
+async def test_controls_power_mute_volume_input(hass, musiccast_device, receiver):
+    entry = await _setup(hass, musiccast_device)
+
+    assert hass.states.get("switch.living_power").state == "on"
+    assert hass.states.get("switch.living_mute").state == "off"
+    volume = hass.states.get("number.living_volume")
+    assert volume.state == "40.0"
+    assert (volume.attributes["min"], volume.attributes["max"], volume.attributes["step"]) == (0, 60, 1)
+    source = hass.states.get("select.living_input_source")
+    assert source.state == "tuner"
+    assert source.attributes["options"] == ["tuner", "net_radio", "hdmi1"]
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.living_power"}, blocking=True)
+    assert calls_to(receiver, "main/setPower") == [{"power": "standby"}]
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_power"}, blocking=True)
+    assert calls_to(receiver, "main/setPower")[-1] == {"power": "on"}
+
+    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_mute"}, blocking=True)
+    assert calls_to(receiver, "main/setMute") == [{"enable": "true"}]
+
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": "number.living_volume", "value": 25}, blocking=True
+    )
+    assert calls_to(receiver, "main/setVolume") == [{"volume": "25"}]
+
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": "select.living_input_source", "option": "hdmi1"}, blocking=True
+    )
+    assert calls_to(receiver, "main/setInput") == [{"input": "hdmi1"}]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_speaker_controls_fall_back_to_status_and_system_inputs(hass, musiccast_device, speaker):
+    """No per-zone input list / volume range in the features: use system inputs and max_volume."""
+    entry = await _setup(hass, musiccast_device)
+    source = hass.states.get("select.living_input_source")
+    assert source.attributes["options"] == ["spotify", "net_radio", "bluetooth"]
+    assert source.state == "net_radio"
+    assert hass.states.get("number.living_volume").attributes["max"] == 60
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_control_error_is_reported(hass, musiccast_device, aioclient_mock):
+    aioclient_mock.get(f"{BASE}main/setMute", json={"response_code": 5})  # first match wins
+    mock_receiver(aioclient_mock)
+    entry = await _setup(hass, musiccast_device)
+    with pytest.raises(HomeAssistantError, match="response_code 5"):
+        await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_mute"}, blocking=True)
+    assert hass.states.get("switch.living_mute").state == "off"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_commands_are_shown_before_the_next_poll(hass, musiccast_device, receiver):
+    entry = await _setup(hass, musiccast_device)
+    entry.runtime_data.coordinator.apply_status(power="standby", mute=True, volume=12, input="hdmi1")
+    assert hass.states.get("switch.living_power").state == "off"
+    assert hass.states.get("switch.living_mute").state == "on"
+    assert hass.states.get("number.living_volume").state == "12.0"
+    assert hass.states.get("select.living_input_source").state == "hdmi1"
+    await hass.config_entries.async_unload(entry.entry_id)

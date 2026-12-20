@@ -36,6 +36,8 @@ async def async_setup_entry(
             entities.append(MusicCastRestPresetSelect(entry, band))
     if entry.runtime_data.has_netusb:
         entities.append(MusicCastRestNetUsbPresetSelect(entry))
+    if data.inputs:
+        entities.append(MusicCastRestInputSelect(entry))
     async_add_entities(entities)
 
 
@@ -111,3 +113,24 @@ class MusicCastRestNetUsbPresetSelect(MusicCastRestEntity, SelectEntity):
         except MusicCastApiError as err:
             raise HomeAssistantError(str(err)) from err
         await self.coordinator.async_request_refresh()
+
+
+class MusicCastRestInputSelect(MusicCastRestEntity, SelectEntity):
+    """Input of the default zone (``<zone>/setInput``); options are the receiver's input IDs."""
+
+    _attr_translation_key = "input_source"
+
+    def __init__(self, entry: MusicCastRestConfigEntry) -> None:
+        super().__init__(entry, "input_select")
+        self._attr_options = list(entry.runtime_data.inputs)
+
+    @property
+    def current_option(self) -> str | None:
+        current = ((self.coordinator.data or {}).get("status") or {}).get("input")
+        return current if current in self._attr_options else None
+
+    async def async_select_option(self, option: str) -> None:
+        data = self._entry.runtime_data
+        await self.async_command(
+            data.client.set_input(data.default_zone, option), input=option
+        )

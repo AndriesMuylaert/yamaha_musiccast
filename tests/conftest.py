@@ -28,6 +28,13 @@ RECEIVER_FEATURES = {
             {"id": "hdmi1", "play_info_type": "none"},
         ]
     },
+    "zone": [
+        {
+            "id": "main",
+            "input_list": ["tuner", "net_radio", "hdmi1"],
+            "range_step": [{"id": "volume", "min": 0, "max": 60, "step": 1}],
+        }
+    ],
     "tuner": {"preset": {"type": "separate", "num": 40}},
     "netusb": {"preset": {"num": 40}},
 }
@@ -137,6 +144,8 @@ def mock_receiver(mock, host: str = HOST) -> None:
         "tuner/recallPreset",
         "main/setInput",
         "main/setVolume",
+        "main/setPower",
+        "main/setMute",
         "netusb/recallPreset",
     ):
         mock.get(f"{b}{endpoint}", json={"response_code": 0})

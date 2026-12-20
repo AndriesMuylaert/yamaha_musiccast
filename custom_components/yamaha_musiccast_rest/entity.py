@@ -1,10 +1,13 @@
 """Shared base entity."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Awaitable
+from typing import TYPE_CHECKING, Any
 
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .api import MusicCastApiError
 from .coordinator import MusicCastRestCoordinator
 
 if TYPE_CHECKING:
@@ -21,3 +24,15 @@ class MusicCastRestEntity(CoordinatorEntity[MusicCastRestCoordinator]):
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_device_info = entry.runtime_data.device_info
+
+    async def async_command(
+        self, call: Awaitable[dict[str, Any]], **status_changes: Any
+    ) -> None:
+        """Send a command, show its effect at once, then confirm with a refresh."""
+        try:
+            await call
+        except MusicCastApiError as err:
+            raise HomeAssistantError(str(err)) from err
+        if status_changes:
+            self.coordinator.apply_status(**status_changes)
+        await self.coordinator.async_request_refresh()

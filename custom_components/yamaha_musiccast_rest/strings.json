@@ -121,6 +121,22 @@
       },
       "netusb_preset": {
         "name": "Net radio preset"
+      },
+      "input_source": {
+        "name": "Input source"
+      }
+    },
+    "switch": {
+      "power": {
+        "name": "Power"
+      },
+      "mute": {
+        "name": "Mute"
+      }
+    },
+    "number": {
+      "volume": {
+        "name": "Volume"
       }
     }
   },

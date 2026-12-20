@@ -28,6 +28,10 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 | **DAB radio preset** | `select` | tuner (DAB) | Lists the DAB presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
 | **FM radio preset** | `select` | tuner (FM) | Same for the FM presets. Only created when the receiver answers for the FM band |
 | **Net radio preset** | `select` | network sources | Lists the NetUSB presets (net radio favourites, …); picking one recalls it |
+| **Power** | `switch` | – | On / standby of the default zone (`<zone>/setPower`) |
+| **Mute** | `switch` | – | Mute of the default zone (`<zone>/setMute`) |
+| **Volume** | `number` | – | Volume of the default zone in the receiver's own steps; the range comes from the receiver (`system/getFeatures`, or `max_volume` as fallback) |
+| **Input source** | `select` | – | Input of the default zone; the options are the receiver's input IDs (`tuner`, `net_radio`, `hdmi1`, …) |
 | **Now playing** | `sensor` | – | What is playing, whatever the input: station name for the tuner, *artist - track* for network sources. Attributes: source, band/ensemble/radio text (tuner) or album, playback state, album art URL (network) |
 | **Power state**, **Input**, **Volume level**, **Sound program** | `sensor` | – | From `<zone>/getStatus` of the default zone (the *Input* attributes hold the full status, *Volume level* has `max_volume` and `mute`) |
 | **Model**, **Firmware version**, **API version** | `sensor` (diagnostic) | – | From `system/getDeviceInfo` |
@@ -35,6 +39,8 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 | **Net playback**, **Net artist**, **Net album**, **Net track** | `sensor` | network sources | From `netusb/getPlayInfo` |
 
 Sensors are never *unavailable* just because one endpoint is missing; only an unreachable device (timeout, no connection) makes them unavailable.
+
+The controls act on the **default zone** chosen in the configuration (`main`). Use the `set_power`, `set_input`, `set_volume` and `set_mute` actions with `zone` for another zone. A command is shown in Home Assistant at once and confirmed by an immediate refresh.
 
 ### Preset numbers
 
@@ -200,6 +206,7 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Upgrading
 
+- **0.4.0:** new controls: *Power* and *Mute* switches, *Volume* number and *Input source* select.
 - **0.3.1:** the target picker of the actions lists only MusicCast devices and their `media_player` (not every sensor of the extension), and area/floor/label targets work.
 - **0.3.0:** *Radio preset* was renamed to **DAB radio preset**. The existing entity is migrated automatically (`select.<name>_radio_preset` becomes `select.<name>_dab_radio_preset`); update automations or dashboards that refer to the old entity id.
 - Devices that answered HTTP errors for endpoints they do not have used to show *unavailable*; they now keep working.

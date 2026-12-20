@@ -8,7 +8,7 @@ Home Assistant device as the core MusicCast integration, so they share its name.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -36,7 +36,12 @@ from .services import async_register_services
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.SELECT]
+PLATFORMS: list[Platform] = [
+    Platform.SENSOR,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.NUMBER,
+]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -56,6 +61,8 @@ class MusicCastRestData:
     # Capabilities reported by system/getFeatures
     has_tuner: bool = True
     has_netusb: bool = True
+    inputs: list[str] = field(default_factory=list)  # inputs of the default zone
+    volume_range: tuple[float, float, float] | None = None  # min, max, step
 
     @property
     def default_zone(self) -> str:
@@ -108,6 +115,20 @@ async def async_setup_entry(
         if isinstance(item, dict) and "id" in item
     }
 
+    zone = entry.options.get(CONF_DEFAULT_ZONE, DEFAULT_ZONE)
+    zone_info = next(
+        (z for z in (features or {}).get("zone", []) if z.get("id") == zone), {}
+    )
+    inputs = list(zone_info.get("input_list") or input_types)
+    volume_range = None
+    for item in zone_info.get("range_step", []):
+        if item.get("id") == "volume":
+            volume_range = (
+                float(item.get("min", 0)),
+                float(item.get("max", 100)),
+                float(item.get("step", 1)),
+            )
+
     coordinator = MusicCastRestCoordinator(
         hass,
         entry,
@@ -132,6 +153,8 @@ async def async_setup_entry(
         entry=entry,
         has_tuner=has_tuner,
         has_netusb=has_netusb,
+        inputs=inputs,
+        volume_range=volume_range,
     )
 
     await _async_migrate_entities(hass, entry)

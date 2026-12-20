@@ -56,6 +56,25 @@
       },
       "netusb_preset": {
         "default": "mdi:radio-handheld"
+      },
+      "input_source": {
+        "default": "mdi:import"
+      }
+    },
+    "switch": {
+      "power": {
+        "default": "mdi:power"
+      },
+      "mute": {
+        "default": "mdi:volume-off",
+        "state": {
+          "off": "mdi:volume-high"
+        }
+      }
+    },
+    "number": {
+      "volume": {
+        "default": "mdi:volume-high"
       }
     }
   },
