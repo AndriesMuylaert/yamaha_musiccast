@@ -149,6 +149,7 @@ def mock_receiver(mock, host: str = HOST) -> None:
         "tuner/switchPreset",
         "tuner/setDabService",
         "netusb/recallPreset",
+        "netusb/setPlayback",
     ):
         mock.get(f"{b}{endpoint}", json={"response_code": 0})
 
@@ -163,6 +164,7 @@ def mock_speaker(mock, host: str = HOST) -> None:
     mock.get(f"{b}netusb/getPresetInfo", json=NETUSB_PRESET_INFO)
     mock.get(f"{b}netusb/recallPreset", json={"response_code": 0})
     mock.get(f"{b}main/setPower", json={"response_code": 0})
+    mock.get(f"{b}netusb/setPlayback", json={"response_code": 0})
     mock.get(f"{b}tuner/getPlayInfo", status=404)
     mock.get(f"{b}tuner/getPresetInfo", status=404)
     mock.get(f"{b}tuner/recallPreset", status=404)

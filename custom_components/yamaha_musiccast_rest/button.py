@@ -1,4 +1,4 @@
-"""Buttons: power (toggle), tuner preset next/previous, DAB station next/previous."""
+"""Buttons: power, tuner preset and DAB station next/previous, network playback."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, kw_only=True)
 class MusicCastRestButtonDescription(ButtonEntityDescription):
     press_fn: Callable[[MusicCastRestData], Awaitable[dict[str, Any]]]
-    requires: str | None = None  # "tuner" | "dab" | None
+    requires: str | None = None  # "tuner" | "dab" | "netusb" | None
     follow_up: bool = False  # re-read the device a few times (tuning takes seconds)
 
 
@@ -61,6 +61,50 @@ BUTTONS: tuple[MusicCastRestButtonDescription, ...] = (
         requires="dab",
         press_fn=lambda d: d.client.tuner_set_dab_service("next"),
     ),
+    # netusb/setPlayback (net radio, Spotify, ... : whatever the network source is playing)
+    MusicCastRestButtonDescription(
+        key="netusb_previous",
+        translation_key="netusb_previous",
+        requires="netusb",
+        follow_up=True,
+        press_fn=lambda d: d.client.netusb_set_playback("previous"),
+    ),
+    MusicCastRestButtonDescription(
+        key="netusb_play_pause",
+        translation_key="netusb_play_pause",
+        requires="netusb",
+        follow_up=True,
+        press_fn=lambda d: d.client.netusb_set_playback("play_pause"),
+    ),
+    MusicCastRestButtonDescription(
+        key="netusb_stop",
+        translation_key="netusb_stop",
+        requires="netusb",
+        press_fn=lambda d: d.client.netusb_set_playback("stop"),
+    ),
+    MusicCastRestButtonDescription(
+        key="netusb_next",
+        translation_key="netusb_next",
+        requires="netusb",
+        follow_up=True,
+        press_fn=lambda d: d.client.netusb_set_playback("next"),
+    ),
+    # separate play / pause: disabled by default, enable them in the entity settings
+    MusicCastRestButtonDescription(
+        key="netusb_play",
+        translation_key="netusb_play",
+        requires="netusb",
+        follow_up=True,
+        entity_registry_enabled_default=False,
+        press_fn=lambda d: d.client.netusb_set_playback("play"),
+    ),
+    MusicCastRestButtonDescription(
+        key="netusb_pause",
+        translation_key="netusb_pause",
+        requires="netusb",
+        entity_registry_enabled_default=False,
+        press_fn=lambda d: d.client.netusb_set_playback("pause"),
+    ),
 )
 
 
@@ -71,6 +115,8 @@ async def async_setup_entry(
 ) -> None:
     data = entry.runtime_data
     allowed: set[str | None] = {None}
+    if data.has_netusb:
+        allowed.add("netusb")
     if data.has_tuner:
         allowed.add("tuner")
         bands = data.coordinator.tuner_bands
