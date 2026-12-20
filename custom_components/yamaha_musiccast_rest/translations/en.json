@@ -142,23 +142,11 @@
       "dab_next_station": {
         "name": "Next DAB station"
       },
-      "netusb_previous": {
-        "name": "Net previous"
-      },
-      "netusb_play_pause": {
-        "name": "Net play/pause"
-      },
       "netusb_stop": {
         "name": "Net stop"
       },
-      "netusb_next": {
-        "name": "Net next"
-      },
       "netusb_play": {
         "name": "Net play"
-      },
-      "netusb_pause": {
-        "name": "Net pause"
       }
     },
     "switch": {

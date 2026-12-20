@@ -31,7 +31,7 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 | **Power** | `button` | – | Toggles power of the default zone (`<zone>/setPower`, `toggle`) |
 | **Previous / Next tuner preset** | `button` | tuner | Steps through the tuner presets (`tuner/switchPreset`) |
 | **Previous / Next DAB station** | `button` | tuner (DAB) | Steps through all DAB stations of the ensemble, not only the presets (`tuner/setDabService`) |
-| **Net previous / play-pause / stop / next** | `button` | network sources | Playback control of the network source: net radio, Spotify, … (`netusb/setPlayback`). *Net play* and *Net pause* exist too but are disabled by default; enable them in the entity settings |
+| **Net play**, **Net stop** | `button` | network sources | Start or stop the network source (`netusb/setPlayback`). Pause, next and previous are not offered: a live radio stream cannot be paused or skipped. The `netusb_set_playback` action still accepts every command |
 | **Mute** | `switch` | – | Mute of the default zone (`<zone>/setMute`) |
 | **Volume** | `number` | – | Volume of the default zone in the receiver's own steps; the range comes from the receiver (`system/getFeatures`, or `max_volume` as fallback) |
 | **Input source** | `select` | – | Input of the default zone; the options are the receiver's input IDs (`tuner`, `net_radio`, `hdmi1`, …) |
@@ -64,10 +64,8 @@ entities:
   - select.living_net_radio_preset
   - type: buttons
     entities:
-      - button.living_net_previous
-      - button.living_net_play_pause
+      - button.living_net_play
       - button.living_net_stop
-      - button.living_net_next
   - type: buttons
     entities:
       - button.living_previous_dab_station
@@ -259,7 +257,7 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Upgrading
 
-- **0.6.0:** new buttons for the network source (net radio, Spotify, …): previous, play/pause, stop, next (`netusb_set_playback`), plus disabled-by-default play and pause.
+- **0.6.1:** the network buttons are reduced to **Net play** and **Net stop**; pause, next and previous did not work on a live radio stream and the disabled duplicates are gone. Leftovers from 0.6.0 are cleaned up automatically, and *Net play* is switched on.
 - **0.5.1:** picking a preset, input or station no longer flips to *unknown* for up to 30 seconds. The select shows your choice at once (for at most 20 s, until the device reports it), and the device is read again 2, 5 and 10 seconds after the command.
 - **0.5.0:** *Power* is now a **button** (toggle) instead of a switch; the old `switch.<name>_power` is removed automatically. New buttons for next/previous tuner preset and next/previous DAB station. The action target picker is now filtered on MusicCast media players (the previous `device` filter in the target is no longer supported by Home Assistant).
 - **0.4.0:** new controls: *Power* and *Mute* switches, *Volume* number and *Input source* select.

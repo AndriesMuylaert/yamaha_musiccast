@@ -493,30 +493,44 @@ async def test_tuner_buttons(hass, musiccast_device, receiver):
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_speaker_gets_power_and_net_buttons_but_no_tuner_buttons(hass, musiccast_device, speaker):
+async def test_speaker_gets_power_play_and_stop_buttons_only(hass, musiccast_device, speaker):
     entry = await _setup(hass, musiccast_device)
     buttons = sorted(s.entity_id for s in hass.states.async_all("button"))
-    assert buttons == [
-        "button.living_net_next",
-        "button.living_net_play_pause",
-        "button.living_net_previous",
-        "button.living_net_stop",
-        "button.living_power",
-    ]
-    for entity_id, command in (
-        ("button.living_net_previous", "previous"),
-        ("button.living_net_play_pause", "play_pause"),
-        ("button.living_net_stop", "stop"),
-        ("button.living_net_next", "next"),
-    ):
+    assert buttons == ["button.living_net_play", "button.living_net_stop", "button.living_power"]
+
+    for entity_id, command in (("button.living_net_play", "play"), ("button.living_net_stop", "stop")):
         await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
         assert calls_to(speaker, "netusb/setPlayback")[-1] == {"playback": command}, entity_id
+    await hass.config_entries.async_unload(entry.entry_id)
 
-    # separate play / pause exist but are disabled by default
+
+async def test_buttons_left_by_0_6_0_are_cleaned_up(hass, musiccast_device, speaker):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Living REST extension", unique_id=musiccast_device.id,
+        data={"device_id": musiccast_device.id, "host": HOST}, options={"host": HOST, **FORM},
+    )
+    entry.add_to_hass(hass)
     ent_reg = er.async_get(hass)
-    for key in ("netusb_play", "netusb_pause"):
-        item = ent_reg.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_{key}_button")
-        assert item is not None and ent_reg.async_get(item).disabled_by is not None
+    for key, disabled in (
+        ("netusb_previous", None),
+        ("netusb_play_pause", None),
+        ("netusb_next", None),
+        ("netusb_pause", er.RegistryEntryDisabler.INTEGRATION),
+        ("netusb_play", er.RegistryEntryDisabler.INTEGRATION),  # 0.6.0 created it disabled
+    ):
+        ent_reg.async_get_or_create(
+            "button", DOMAIN, f"{entry.entry_id}_{key}_button", config_entry=entry,
+            device_id=musiccast_device.id, suggested_object_id="living_" + key.replace("netusb_", "net_"),
+            disabled_by=disabled,
+        )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    for key in ("netusb_previous", "netusb_play_pause", "netusb_next", "netusb_pause"):
+        assert ent_reg.async_get_entity_id("button", DOMAIN, f"{entry.entry_id}_{key}_button") is None
+    play = ent_reg.async_get("button.living_net_play")  # switched on
+    assert play is not None and play.disabled_by is None
+    assert hass.states.get("button.living_net_play") is not None
     await hass.config_entries.async_unload(entry.entry_id)
 
 

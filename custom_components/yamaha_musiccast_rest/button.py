@@ -61,49 +61,20 @@ BUTTONS: tuple[MusicCastRestButtonDescription, ...] = (
         requires="dab",
         press_fn=lambda d: d.client.tuner_set_dab_service("next"),
     ),
-    # netusb/setPlayback (net radio, Spotify, ... : whatever the network source is playing)
+    # netusb/setPlayback (net radio, Spotify, ...). Only play and stop: a live radio stream
+    # cannot be paused or skipped.
     MusicCastRestButtonDescription(
-        key="netusb_previous",
-        translation_key="netusb_previous",
+        key="netusb_play",
+        translation_key="netusb_play",
         requires="netusb",
         follow_up=True,
-        press_fn=lambda d: d.client.netusb_set_playback("previous"),
-    ),
-    MusicCastRestButtonDescription(
-        key="netusb_play_pause",
-        translation_key="netusb_play_pause",
-        requires="netusb",
-        follow_up=True,
-        press_fn=lambda d: d.client.netusb_set_playback("play_pause"),
+        press_fn=lambda d: d.client.netusb_set_playback("play"),
     ),
     MusicCastRestButtonDescription(
         key="netusb_stop",
         translation_key="netusb_stop",
         requires="netusb",
         press_fn=lambda d: d.client.netusb_set_playback("stop"),
-    ),
-    MusicCastRestButtonDescription(
-        key="netusb_next",
-        translation_key="netusb_next",
-        requires="netusb",
-        follow_up=True,
-        press_fn=lambda d: d.client.netusb_set_playback("next"),
-    ),
-    # separate play / pause: disabled by default, enable them in the entity settings
-    MusicCastRestButtonDescription(
-        key="netusb_play",
-        translation_key="netusb_play",
-        requires="netusb",
-        follow_up=True,
-        entity_registry_enabled_default=False,
-        press_fn=lambda d: d.client.netusb_set_playback("play"),
-    ),
-    MusicCastRestButtonDescription(
-        key="netusb_pause",
-        translation_key="netusb_pause",
-        requires="netusb",
-        entity_registry_enabled_default=False,
-        press_fn=lambda d: d.client.netusb_set_playback("pause"),
     ),
 )
 

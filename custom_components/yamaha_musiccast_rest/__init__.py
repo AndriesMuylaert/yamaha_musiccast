@@ -171,8 +171,25 @@ async def _async_migrate_entities(
 
     * 0.3: 'Radio preset' became 'DAB radio preset' (new unique id and entity id).
     * 0.5: the Power switch became a Power button; the old switch is removed.
+    * 0.6.1: only Net play and Net stop remain; the other net buttons are removed, and
+      the 'Net play' that 0.6.0 created disabled by default is switched on.
+      (Removing and recreating would not help: the registry restores the disabled state.)
     """
     registry = er.async_get(hass)
+    for key in ("netusb_previous", "netusb_play_pause", "netusb_next", "netusb_pause"):
+        if old := registry.async_get_entity_id(
+            "button", DOMAIN, f"{entry.entry_id}_{key}_button"
+        ):
+            registry.async_remove(old)
+    play_id = registry.async_get_entity_id(
+        "button", DOMAIN, f"{entry.entry_id}_netusb_play_button"
+    )
+    if (
+        play_id
+        and (play := registry.async_get(play_id))
+        and play.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    ):
+        registry.async_update_entity(play_id, disabled_by=None)
     if old_switch := registry.async_get_entity_id(
         "switch", DOMAIN, f"{entry.entry_id}_power_switch"
     ):

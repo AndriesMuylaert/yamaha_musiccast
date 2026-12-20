@@ -77,23 +77,11 @@
       "dab_next_station": {
         "default": "mdi:fast-forward"
       },
-      "netusb_previous": {
-        "default": "mdi:skip-backward"
-      },
-      "netusb_play_pause": {
-        "default": "mdi:play-pause"
-      },
       "netusb_stop": {
         "default": "mdi:stop"
       },
-      "netusb_next": {
-        "default": "mdi:skip-forward"
-      },
       "netusb_play": {
         "default": "mdi:play"
-      },
-      "netusb_pause": {
-        "default": "mdi:pause"
       }
     },
     "switch": {
