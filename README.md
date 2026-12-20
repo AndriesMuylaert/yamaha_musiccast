@@ -245,14 +245,7 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Versions and releases
 
-HACS shows the tag of the latest **GitHub release** as the version, in the format `v0.5.0`. To publish a new version: raise `version` in `custom_components/yamaha_musiccast_rest/manifest.json`, commit, then push a tag with the same number:
-
-```bash
-git tag v0.5.1
-git push origin v0.5.1
-```
-
-The *Release* workflow checks that the tag matches the manifest and publishes the release.
+HACS shows the tag of the latest **GitHub release** as the version, in the format `v0.5.0`. The *Release* workflow publishes it for you: raise `version` in `custom_components/yamaha_musiccast_rest/manifest.json`, commit and push to `main`. If release `v<version>` does not exist yet, the workflow creates it (tag and release notes). You can also start the workflow by hand from the **Actions** tab.
 
 ## Notes
 
