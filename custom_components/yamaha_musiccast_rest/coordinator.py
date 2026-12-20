@@ -8,7 +8,8 @@ from datetime import timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import MusicCastApiError, MusicCastConnectionError, MusicCastRestClient
@@ -26,6 +27,9 @@ _LOGGER = logging.getLogger(__name__)
 
 # response_code 3/4 or HTTP 400/404: the device does not know that call/parameter.
 UNSUPPORTED_CODES = {3, 4, 400, 404}
+
+# seconds after a command at which the state is read again
+FOLLOW_UP_DELAYS = (2, 5, 10)
 
 
 def parse_presets(info: dict[str, Any]) -> list[dict[str, Any]]:
@@ -133,6 +137,29 @@ class MusicCastRestCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._netusb_presets: list[dict[str, Any]] = []
         self._netusb_presets_read_at: float | None = None
         self._device_info: dict[str, Any] = {}
+        self._follow_ups: list[CALLBACK_TYPE] = []
+
+    def schedule_follow_up_refreshes(self, delays: tuple[float, ...] = FOLLOW_UP_DELAYS) -> None:
+        """Re-read the device a few times after a command that takes a while.
+
+        Tuning a DAB station or switching input takes seconds, so the answer right after
+        the command is still the old state. ``async_refresh`` is used on purpose: the
+        debounced ``async_request_refresh`` would merge these calls into one late one.
+        """
+        for handle in self._follow_ups:
+            handle()
+        self._follow_ups = [
+            async_call_later(self.hass, delay, self._async_follow_up) for delay in delays
+        ]
+
+    async def _async_follow_up(self, _now: Any) -> None:
+        await self.async_refresh()
+
+    async def async_shutdown(self) -> None:
+        for handle in self._follow_ups:
+            handle()
+        self._follow_ups = []
+        await super().async_shutdown()
 
     def apply_status(self, **changes: Any) -> None:
         """Show a just-sent command right away (the next poll confirms it)."""

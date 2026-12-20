@@ -26,7 +26,11 @@ class MusicCastRestEntity(CoordinatorEntity[MusicCastRestCoordinator]):
         self._attr_device_info = entry.runtime_data.device_info
 
     async def async_command(
-        self, call: Awaitable[dict[str, Any]], **status_changes: Any
+        self,
+        call: Awaitable[dict[str, Any]],
+        *,
+        follow_up: bool = False,
+        **status_changes: Any,
     ) -> None:
         """Send a command, show its effect at once, then confirm with a refresh."""
         try:
@@ -36,3 +40,5 @@ class MusicCastRestEntity(CoordinatorEntity[MusicCastRestCoordinator]):
         if status_changes:
             self.coordinator.apply_status(**status_changes)
         await self.coordinator.async_request_refresh()
+        if follow_up:
+            self.coordinator.schedule_follow_up_refreshes()

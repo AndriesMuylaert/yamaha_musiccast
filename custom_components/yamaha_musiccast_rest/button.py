@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 class MusicCastRestButtonDescription(ButtonEntityDescription):
     press_fn: Callable[[MusicCastRestData], Awaitable[dict[str, Any]]]
     requires: str | None = None  # "tuner" | "dab" | None
+    follow_up: bool = False  # re-read the device a few times (tuning takes seconds)
 
 
 # Order = order in which the entities are created.
@@ -33,12 +34,14 @@ BUTTONS: tuple[MusicCastRestButtonDescription, ...] = (
     # tuner/switchPreset
     MusicCastRestButtonDescription(
         key="tuner_previous_preset",
+        follow_up=True,
         translation_key="tuner_previous_preset",
         requires="tuner",
         press_fn=lambda d: d.client.tuner_switch_preset("previous"),
     ),
     MusicCastRestButtonDescription(
         key="tuner_next_preset",
+        follow_up=True,
         translation_key="tuner_next_preset",
         requires="tuner",
         press_fn=lambda d: d.client.tuner_switch_preset("next"),
@@ -46,12 +49,14 @@ BUTTONS: tuple[MusicCastRestButtonDescription, ...] = (
     # tuner/setDabService (steps through all DAB stations, not only the presets)
     MusicCastRestButtonDescription(
         key="dab_previous_station",
+        follow_up=True,
         translation_key="dab_previous_station",
         requires="dab",
         press_fn=lambda d: d.client.tuner_set_dab_service("previous"),
     ),
     MusicCastRestButtonDescription(
         key="dab_next_station",
+        follow_up=True,
         translation_key="dab_next_station",
         requires="dab",
         press_fn=lambda d: d.client.tuner_set_dab_service("next"),
@@ -89,5 +94,6 @@ class MusicCastRestButton(MusicCastRestEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.async_command(
-            self.entity_description.press_fn(self._entry.runtime_data)
+            self.entity_description.press_fn(self._entry.runtime_data),
+            follow_up=self.entity_description.follow_up,
         )

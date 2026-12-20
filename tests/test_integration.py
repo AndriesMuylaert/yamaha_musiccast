@@ -537,3 +537,62 @@ def test_service_targets_use_only_an_entity_filter():
         assert service["target"] == {
             "entity": {"integration": "yamaha_musiccast", "domain": "media_player"}
         }, name
+
+
+# ----------------------------------- selecting a preset while the device is still tuning
+async def test_select_keeps_the_choice_while_the_device_catches_up(hass, musiccast_device, receiver):
+    """The mock keeps reporting 'Joe' (slot 1), like a receiver that is still tuning."""
+    entry = await _setup(hass, musiccast_device)
+    assert hass.states.get("select.living_dab_radio_preset").state == "1: Joe"
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.living_dab_radio_preset", "option": "2: Joe Easy"},
+        blocking=True,
+    )
+    # the immediate refresh still reads station 'Joe', yet the select shows the choice
+    assert hass.states.get("select.living_dab_radio_preset").state == "2: Joe Easy"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_follow_up_refreshes_after_a_preset_change(hass, musiccast_device, receiver):
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+    entry = await _setup(hass, musiccast_device)
+    await hass.services.async_call(
+        "button", "press", {"entity_id": "button.living_next_tuner_preset"}, blocking=True
+    )
+    polls = len(calls_to(receiver, "tuner/getPlayInfo"))
+
+    for seconds in (3, 6, 11):  # follow-ups are scheduled at 2, 5 and 10 s
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+        await hass.async_block_till_done()
+        polls += 1
+        assert len(calls_to(receiver, "tuner/getPlayInfo")) == polls, seconds
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_pending_choice_expires(hass, musiccast_device, receiver, monkeypatch):
+    from custom_components.yamaha_musiccast_rest import select as select_module
+
+    entry = await _setup(hass, musiccast_device)
+    now = [1000.0]
+    monkeypatch.setattr(select_module.time, "monotonic", lambda: now[0])
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.living_dab_radio_preset", "option": "2: Joe Easy"},
+        blocking=True,
+    )
+    assert hass.states.get("select.living_dab_radio_preset").state == "2: Joe Easy"
+
+    now[0] += select_module.PENDING_SECONDS + 1  # device never confirmed: show the truth
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("select.living_dab_radio_preset").state == "1: Joe"
+    await hass.config_entries.async_unload(entry.entry_id)

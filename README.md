@@ -42,7 +42,7 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 
 Sensors are never *unavailable* just because one endpoint is missing; only an unreachable device (timeout, no connection) makes them unavailable.
 
-The controls act on the **default zone** chosen in the configuration (`main`). Use the `set_power`, `set_input`, `set_volume` and `set_mute` actions with `zone` for another zone. A command is shown in Home Assistant at once and confirmed by an immediate refresh.
+The controls act on the **default zone** chosen in the configuration (`main`). Use the `set_power`, `set_input`, `set_volume` and `set_mute` actions with `zone` for another zone. A command is shown in Home Assistant at once and confirmed by an immediate refresh; preset, station and input changes are read again after 2, 5 and 10 seconds because tuning takes a moment.
 
 ### Controls in your preferred order
 
@@ -252,6 +252,7 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Upgrading
 
+- **0.5.1:** picking a preset, input or station no longer flips to *unknown* for up to 30 seconds. The select shows your choice at once (for at most 20 s, until the device reports it), and the device is read again 2, 5 and 10 seconds after the command.
 - **0.5.0:** *Power* is now a **button** (toggle) instead of a switch; the old `switch.<name>_power` is removed automatically. New buttons for next/previous tuner preset and next/previous DAB station. The action target picker is now filtered on MusicCast media players (the previous `device` filter in the target is no longer supported by Home Assistant).
 - **0.4.0:** new controls: *Power* and *Mute* switches, *Volume* number and *Input source* select.
 - **0.3.1:** the target picker of the actions lists only MusicCast devices and their `media_player` (not every sensor of the extension), and area/floor/label targets work.
