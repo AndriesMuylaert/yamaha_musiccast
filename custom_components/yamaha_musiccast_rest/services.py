@@ -15,14 +15,13 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import target as target_helpers
 
 from .api import MusicCastApiError
 from .const import (
     ATTR_BAND,
-    ATTR_DEVICE_ID,
     ATTR_DIRECTION,
     ATTR_ENABLE,
-    ATTR_ENTITY_ID,
     ATTR_INPUT,
     ATTR_NUM,
     ATTR_PARAMS,
@@ -51,10 +50,7 @@ _ZONE = {vol.Optional(ATTR_ZONE): vol.In(ZONES)}
 _BAND = {vol.Optional(ATTR_BAND): vol.In(BANDS)}
 _NUM = {vol.Required(ATTR_NUM): vol.All(vol.Coerce(int), vol.Range(min=1, max=999))}
 _DIRECTION = {vol.Required(ATTR_DIRECTION): vol.In(DIRECTIONS)}
-_TARGET = {
-    vol.Optional(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
-    vol.Optional(ATTR_ENTITY_ID): cv.entity_ids,
-}
+_TARGET = dict(cv.TARGET_SERVICE_FIELDS)
 
 
 def _zone(d: MusicCastRestData, data: dict[str, Any]) -> str:
@@ -217,10 +213,13 @@ def _targets(hass: HomeAssistant, call: ServiceCall) -> list[MusicCastRestConfig
         for e in hass.config_entries.async_loaded_entries(DOMAIN)
         if hasattr(e, "runtime_data")
     ]
-    # A target can be a device, or any entity of it (e.g. the core media_player).
-    wanted = set(call.data.get(ATTR_DEVICE_ID) or [])
+    # Targets may be devices, entities, areas, floors or labels; reduce them all to devices.
+    referenced = target_helpers.async_extract_referenced_entity_ids(
+        hass, target_helpers.TargetSelection(call.data), False
+    )
+    wanted = set(referenced.referenced_devices)
     ent_reg = er.async_get(hass)
-    for entity_id in call.data.get(ATTR_ENTITY_ID) or []:
+    for entity_id in referenced.referenced | referenced.indirectly_referenced:
         if (item := ent_reg.async_get(entity_id)) and item.device_id:
             wanted.add(item.device_id)
     if wanted:

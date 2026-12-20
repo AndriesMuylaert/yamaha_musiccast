@@ -81,8 +81,9 @@ Run `tuner_get_preset_info` or `netusb_get_preset_info` (or look at the attribut
 
 Home Assistant registers an integration's actions once, under one name, for **all** its devices. That is why an action needs a target when you have more than one MusicCast device. You can target:
 
-- the **device**, or
-- **any entity of it**, for example the `media_player` of the core MusicCast integration (`media_player.living`).
+- the **device** (the picker lists only devices that have this extension),
+- its **`media_player`** from the core MusicCast integration (`media_player.living`; the picker lists only those), or
+- an **area, floor or label**: every extended MusicCast device in it is used.
 
 The target can be left out when only one MusicCast device has this extension.
 
@@ -199,6 +200,7 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Upgrading
 
+- **0.3.1:** the target picker of the actions lists only MusicCast devices and their `media_player` (not every sensor of the extension), and area/floor/label targets work.
 - **0.3.0:** *Radio preset* was renamed to **DAB radio preset**. The existing entity is migrated automatically (`select.<name>_radio_preset` becomes `select.<name>_dab_radio_preset`); update automations or dashboards that refer to the old entity id.
 - Devices that answered HTTP errors for endpoints they do not have used to show *unavailable*; they now keep working.
 

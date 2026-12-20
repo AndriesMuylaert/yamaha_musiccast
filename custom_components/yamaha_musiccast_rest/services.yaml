@@ -5,9 +5,8 @@ call_api:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     path:
       required: true
@@ -25,25 +24,22 @@ get_device_info:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
 get_features:
   target:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
 get_status:
   target:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:
@@ -59,9 +55,8 @@ set_power:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:
@@ -86,9 +81,8 @@ set_input:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:
@@ -109,9 +103,8 @@ set_volume:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:
@@ -146,9 +139,8 @@ set_mute:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:
@@ -168,17 +160,15 @@ tuner_get_play_info:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
 tuner_get_preset_info:
   target:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     band:
       selector:
@@ -194,9 +184,8 @@ tuner_recall_preset:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:
@@ -233,9 +222,8 @@ tuner_switch_preset:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     direction:
       required: true
@@ -250,9 +238,8 @@ tuner_store_preset:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     num:
       required: true
@@ -267,9 +254,8 @@ tuner_set_band:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     band:
       selector:
@@ -285,9 +271,8 @@ tuner_set_dab_service:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     direction:
       required: true
@@ -302,25 +287,22 @@ netusb_get_play_info:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
 netusb_get_preset_info:
   target:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
 netusb_set_playback:
   target:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     playback:
       required: true
@@ -339,9 +321,8 @@ netusb_recall_preset:
     device:
       integration: yamaha_musiccast_rest
     entity:
-    - integration: yamaha_musiccast
+      integration: yamaha_musiccast
       domain: media_player
-    - integration: yamaha_musiccast_rest
   fields:
     zone:
       selector:

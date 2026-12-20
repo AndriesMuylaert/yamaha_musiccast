@@ -392,3 +392,27 @@ async def test_old_radio_preset_entity_is_migrated(hass, musiccast_device, recei
     migrated = ent_reg.async_get("select.living_dab_radio_preset")
     assert migrated.unique_id == f"{entry.entry_id}_dab_preset"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_area_target_selects_only_the_devices_in_it(
+    hass, musiccast_device, speaker_device, aioclient_mock
+):
+    from homeassistant.helpers import area_registry as ar
+
+    mock_receiver(aioclient_mock, HOST)
+    mock_speaker(aioclient_mock, SPEAKER_HOST)
+    rx = await _setup(hass, musiccast_device, HOST)
+    sp = await _setup(hass, speaker_device, SPEAKER_HOST)
+
+    living_room = ar.async_get(hass).async_create("Living room")
+    dr.async_get(hass).async_update_device(musiccast_device.id, area_id=living_room.id)
+
+    await hass.services.async_call(
+        DOMAIN, "tuner_recall_preset", {"area_id": [living_room.id], "num": 2}, blocking=True
+    )
+    assert calls_to(aioclient_mock, "tuner/recallPreset", HOST) == [
+        {"zone": "main", "band": "dab", "num": "2"}
+    ]
+    assert calls_to(aioclient_mock, "tuner/recallPreset", SPEAKER_HOST) == []
+    await hass.config_entries.async_unload(rx.entry_id)
+    await hass.config_entries.async_unload(sp.entry_id)
