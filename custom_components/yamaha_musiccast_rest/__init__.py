@@ -39,7 +39,6 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.SELECT,
-    Platform.SWITCH,
     Platform.NUMBER,
     Platform.SENSOR,
 ]
@@ -174,6 +173,7 @@ async def _async_migrate_entities(
     * 0.6.1: only Net play and Net stop remain; the other net buttons are removed, and
       the 'Net play' that 0.6.0 created disabled by default is switched on.
       (Removing and recreating would not help: the registry restores the disabled state.)
+    * 0.7: Mute became a button; the old mute switch is removed.
     """
     registry = er.async_get(hass)
     for key in ("netusb_previous", "netusb_play_pause", "netusb_next", "netusb_pause"):
@@ -190,10 +190,11 @@ async def _async_migrate_entities(
         and play.disabled_by is er.RegistryEntryDisabler.INTEGRATION
     ):
         registry.async_update_entity(play_id, disabled_by=None)
-    if old_switch := registry.async_get_entity_id(
-        "switch", DOMAIN, f"{entry.entry_id}_power_switch"
-    ):
-        registry.async_remove(old_switch)
+    for old_key in ("power_switch", "mute_switch"):
+        if old_switch := registry.async_get_entity_id(
+            "switch", DOMAIN, f"{entry.entry_id}_{old_key}"
+        ):
+            registry.async_remove(old_switch)
 
     @callback
     def _migrate(item: er.RegistryEntry) -> dict[str, str] | None:

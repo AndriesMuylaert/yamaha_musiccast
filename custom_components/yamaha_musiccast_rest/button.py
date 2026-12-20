@@ -1,4 +1,4 @@
-"""Buttons: power, tuner preset and DAB station next/previous, network playback."""
+"""Buttons: power and mute (toggles), tuner preset / DAB station, network playback."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -23,6 +23,12 @@ class MusicCastRestButtonDescription(ButtonEntityDescription):
     follow_up: bool = False  # re-read the device a few times (tuning takes seconds)
 
 
+async def _toggle_mute(d: MusicCastRestData) -> dict[str, Any]:
+    """The API only knows mute on/off, so read the current state and flip it."""
+    status = await d.client.get_status(d.default_zone)
+    return await d.client.set_mute(d.default_zone, not status.get("mute", False))
+
+
 # Order = order in which the entities are created.
 BUTTONS: tuple[MusicCastRestButtonDescription, ...] = (
     # <zone>/setPower?power=toggle
@@ -30,6 +36,12 @@ BUTTONS: tuple[MusicCastRestButtonDescription, ...] = (
         key="power",
         translation_key="power",
         press_fn=lambda d: d.client.set_power(d.default_zone, "toggle"),
+    ),
+    # <zone>/setMute, toggled
+    MusicCastRestButtonDescription(
+        key="mute",
+        translation_key="mute",
+        press_fn=_toggle_mute,
     ),
     # tuner/switchPreset
     MusicCastRestButtonDescription(

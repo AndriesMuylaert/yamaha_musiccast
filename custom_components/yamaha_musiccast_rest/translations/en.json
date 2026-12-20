@@ -130,6 +130,9 @@
       "power": {
         "name": "Power"
       },
+      "mute": {
+        "name": "Mute"
+      },
       "tuner_previous_preset": {
         "name": "Previous tuner preset"
       },
@@ -147,11 +150,6 @@
       },
       "netusb_play": {
         "name": "Net play"
-      }
-    },
-    "switch": {
-      "mute": {
-        "name": "Mute"
       }
     },
     "number": {

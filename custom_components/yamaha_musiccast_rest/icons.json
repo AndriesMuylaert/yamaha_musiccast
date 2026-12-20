@@ -65,6 +65,9 @@
       "power": {
         "default": "mdi:power"
       },
+      "mute": {
+        "default": "mdi:volume-off"
+      },
       "tuner_previous_preset": {
         "default": "mdi:skip-previous"
       },
@@ -82,14 +85,6 @@
       },
       "netusb_play": {
         "default": "mdi:play"
-      }
-    },
-    "switch": {
-      "mute": {
-        "default": "mdi:volume-off",
-        "state": {
-          "off": "mdi:volume-high"
-        }
       }
     },
     "number": {

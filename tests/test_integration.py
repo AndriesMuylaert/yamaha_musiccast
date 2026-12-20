@@ -14,6 +14,7 @@ from custom_components.yamaha_musiccast_rest.const import DOMAIN
 from .conftest import (
     BASE,
     HOST,
+    RECEIVER_STATUS,
     SPEAKER_HOST,
     calls_to,
     mock_receiver,
@@ -424,7 +425,8 @@ async def test_controls_power_mute_volume_input(hass, musiccast_device, receiver
 
     assert hass.states.get("switch.living_power") is None  # power is a button now
     assert hass.states.get("button.living_power") is not None
-    assert hass.states.get("switch.living_mute").state == "off"
+    assert hass.states.get("switch.living_mute") is None  # mute is a button now
+    assert hass.states.get("button.living_mute") is not None
     volume = hass.states.get("number.living_volume")
     assert volume.state == "40.0"
     assert (volume.attributes["min"], volume.attributes["max"], volume.attributes["step"]) == (0, 60, 1)
@@ -435,7 +437,8 @@ async def test_controls_power_mute_volume_input(hass, musiccast_device, receiver
     await hass.services.async_call("button", "press", {"entity_id": "button.living_power"}, blocking=True)
     assert calls_to(receiver, "main/setPower") == [{"power": "toggle"}]
 
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_mute"}, blocking=True)
+    # the mock receiver reports mute=off, so the button switches it on
+    await hass.services.async_call("button", "press", {"entity_id": "button.living_mute"}, blocking=True)
     assert calls_to(receiver, "main/setMute") == [{"enable": "true"}]
 
     await hass.services.async_call(
@@ -465,15 +468,13 @@ async def test_control_error_is_reported(hass, musiccast_device, aioclient_mock)
     mock_receiver(aioclient_mock)
     entry = await _setup(hass, musiccast_device)
     with pytest.raises(HomeAssistantError, match="response_code 5"):
-        await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_mute"}, blocking=True)
-    assert hass.states.get("switch.living_mute").state == "off"
+        await hass.services.async_call("button", "press", {"entity_id": "button.living_mute"}, blocking=True)
     await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_commands_are_shown_before_the_next_poll(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
-    entry.runtime_data.coordinator.apply_status(mute=True, volume=12, input="hdmi1")
-    assert hass.states.get("switch.living_mute").state == "on"
+    entry.runtime_data.coordinator.apply_status(volume=12, input="hdmi1")
     assert hass.states.get("number.living_volume").state == "12.0"
     assert hass.states.get("select.living_input_source").state == "hdmi1"
     await hass.config_entries.async_unload(entry.entry_id)
@@ -493,10 +494,15 @@ async def test_tuner_buttons(hass, musiccast_device, receiver):
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_speaker_gets_power_play_and_stop_buttons_only(hass, musiccast_device, speaker):
+async def test_speaker_gets_power_mute_play_and_stop_buttons_only(hass, musiccast_device, speaker):
     entry = await _setup(hass, musiccast_device)
     buttons = sorted(s.entity_id for s in hass.states.async_all("button"))
-    assert buttons == ["button.living_net_play", "button.living_net_stop", "button.living_power"]
+    assert buttons == [
+        "button.living_mute",
+        "button.living_net_play",
+        "button.living_net_stop",
+        "button.living_power",
+    ]
 
     for entity_id, command in (("button.living_net_play", "play"), ("button.living_net_stop", "stop")):
         await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
@@ -557,6 +563,33 @@ async def test_old_power_switch_is_removed(hass, musiccast_device, receiver):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert ent_reg.async_get("switch.living_power") is None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_old_mute_switch_is_removed(hass, musiccast_device, receiver):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Living REST extension", unique_id=musiccast_device.id,
+        data={"device_id": musiccast_device.id, "host": HOST}, options={"host": HOST, **FORM},
+    )
+    entry.add_to_hass(hass)
+    ent_reg = er.async_get(hass)
+    ent_reg.async_get_or_create(
+        "switch", DOMAIN, f"{entry.entry_id}_mute_switch", config_entry=entry,
+        device_id=musiccast_device.id, suggested_object_id="living_mute",
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ent_reg.async_get("switch.living_mute") is None
+    assert hass.states.get("button.living_mute") is not None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_mute_button_unmutes_when_muted(hass, musiccast_device, aioclient_mock):
+    aioclient_mock.get(f"{BASE}main/getStatus", json={**RECEIVER_STATUS, "mute": True})
+    mock_receiver(aioclient_mock)
+    entry = await _setup(hass, musiccast_device)
+    await hass.services.async_call("button", "press", {"entity_id": "button.living_mute"}, blocking=True)
+    assert calls_to(aioclient_mock, "main/setMute") == [{"enable": "false"}]
     await hass.config_entries.async_unload(entry.entry_id)
 
 
