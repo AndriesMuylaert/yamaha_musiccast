@@ -1,6 +1,30 @@
 {
   "entity": {
     "sensor": {
+      "model": {
+        "default": "mdi:speaker-wireless"
+      },
+      "firmware_version": {
+        "default": "mdi:chip"
+      },
+      "api_version": {
+        "default": "mdi:api"
+      },
+      "power": {
+        "default": "mdi:power"
+      },
+      "input": {
+        "default": "mdi:import"
+      },
+      "volume_level": {
+        "default": "mdi:volume-high"
+      },
+      "sound_program": {
+        "default": "mdi:equalizer"
+      },
+      "now_playing": {
+        "default": "mdi:music-note"
+      },
       "tuner_band": {
         "default": "mdi:radio-fm"
       },
@@ -9,11 +33,26 @@
       },
       "tuner_preset": {
         "default": "mdi:format-list-numbered"
+      },
+      "netusb_playback": {
+        "default": "mdi:play-pause"
+      },
+      "netusb_artist": {
+        "default": "mdi:account-music"
+      },
+      "netusb_album": {
+        "default": "mdi:album"
+      },
+      "netusb_track": {
+        "default": "mdi:music"
       }
     },
     "select": {
-      "radio_preset": {
+      "dab_preset": {
         "default": "mdi:radio"
+      },
+      "fm_preset": {
+        "default": "mdi:radio-fm"
       },
       "netusb_preset": {
         "default": "mdi:radio-handheld"

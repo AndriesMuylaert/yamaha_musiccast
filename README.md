@@ -6,35 +6,52 @@
 
 > **This integration was fully generated with [Claude](https://claude.ai) by Anthropic.**
 
-A HACS custom integration that **extends an existing Yamaha MusicCast device** with the receiver's native REST API (*Yamaha Extended Control*). The core MusicCast integration cannot select a **DAB/FM tuner station**; this extension can: recall tuner presets, read the current station and preset, and call every other REST endpoint from automations.
+A HACS custom integration that **extends an existing Yamaha MusicCast device** with the receiver's native REST API (*Yamaha Extended Control*). The core MusicCast integration cannot select a **DAB/FM tuner station**; this extension can: recall tuner and net radio presets, show what is playing, and call every other REST endpoint from automations.
 
-It attaches to the device you already have, so entities and actions share its name (for example `sensor.living_tuner_station`).
+It attaches to the device you already have, so entities share its name (for example `sensor.living_tuner_station`).
 
 > Not affiliated with Yamaha. *Yamaha* and *MusicCast* are trademarks of Yamaha Corporation. The icon in this repository is an original, generic image.
 
 ## Features
 
-| Feature | HA Platform | Description |
-|---|---|---|
-| **Tuner band** | `sensor` | Active band (`dab`, `fm`, `am`) |
-| **Tuner station** | `sensor` | Station name (DAB service label, or RDS / frequency on FM). Attributes: ensemble, radio text (DLS), bit rate, quality, … |
-| **Tuner preset** | `sensor` | Preset slot that is playing now (attributes list all presets) |
-| **Radio preset** | `select` | Lists the tuner presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
-| **Net radio preset** | `select` | Lists the NetUSB presets (net radio favourites, …); picking one recalls it |
-| **REST actions** | `action` | 19 actions covering the calls below, plus a generic `call_api` |
+The extension reads `system/getFeatures` when it starts and only creates what the device supports.
 
-The extension reads `system/getFeatures` at start-up and only creates what the device supports:
-
-| Device | Example | Tuner sensors + *Radio preset* | *Net radio preset* |
+| Device | Example | Tuner sensors, *DAB* / *FM radio preset* | Net sensors, *Net radio preset* |
 |---|---|:---:|:---:|
 | Receiver with DAB/FM tuner | RX-D485 | ✅ | ✅ |
 | Streaming speaker without tuner | MusicCast 20 | – | ✅ |
 
-All actions return the receiver's JSON, so they can be used with `response_variable`.
+### Entities
 
-### Actions
+| Entity | Platform | Needs | Description |
+|---|---|---|---|
+| **DAB radio preset** | `select` | tuner (DAB) | Lists the DAB presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
+| **FM radio preset** | `select` | tuner (FM) | Same for the FM presets. Only created when the receiver answers for the FM band |
+| **Net radio preset** | `select` | network sources | Lists the NetUSB presets (net radio favourites, …); picking one recalls it |
+| **Now playing** | `sensor` | – | What is playing, whatever the input: station name for the tuner, *artist - track* for network sources. Attributes: source, band/ensemble/radio text (tuner) or album, playback state, album art URL (network) |
+| **Power state**, **Input**, **Volume level**, **Sound program** | `sensor` | – | From `<zone>/getStatus` of the default zone (the *Input* attributes hold the full status, *Volume level* has `max_volume` and `mute`) |
+| **Model**, **Firmware version**, **API version** | `sensor` (diagnostic) | – | From `system/getDeviceInfo` |
+| **Tuner band**, **Tuner station**, **Tuner preset** | `sensor` | tuner | From `tuner/getPlayInfo`. *Tuner preset* is the preset slot that is playing; its attributes list the presets of the active band |
+| **Net playback**, **Net artist**, **Net album**, **Net track** | `sensor` | network sources | From `netusb/getPlayInfo` |
 
-`zone` (default `main`) and `band` (default `dab`) are optional in every action that has them. The defaults are set during configuration and can be changed later.
+Sensors are never *unavailable* just because one endpoint is missing; only an unreachable device (timeout, no connection) makes them unavailable.
+
+### Preset numbers
+
+`num` is the **position in the receiver's preset list, counted from 1** – not the station number that `getPresetInfo` shows. Example from a Belgian DAB receiver:
+
+| Slot | Station |
+|---|---|
+| 1 | Joe |
+| 2 | Joe Easy |
+| 3 | Joe Lage Landen |
+| … | … |
+
+Run `tuner_get_preset_info` or `netusb_get_preset_info` (or look at the attributes of *Tuner preset*) to see your own list.
+
+## Actions
+
+18 actions plus a generic `call_api`. `zone` (default `main`) and `band` (default `dab`) are optional in every action that has them; the defaults are set during configuration and can be changed later. All actions return the receiver's JSON, so they can be used with `response_variable`.
 
 | Action | REST endpoint | Fields |
 |---|---|---|
@@ -58,28 +75,32 @@ All actions return the receiver's JSON, so they can be used with `response_varia
 | `get_features` | `system/getFeatures` | – |
 | `call_api` | *any* | `path`, `params` |
 
-Every action is targeted at the MusicCast **device**. If only one MusicCast device has this extension, the target can be left out.
-
 `tuner_*` actions on a device without a tuner (and `netusb_*` actions on a device without network sources) are refused with a clear message instead of a receiver error.
 
-### Preset numbers
+### Choosing the device (target)
 
-`num` is the **position in the receiver's preset list, counted from 1** – not the station number shown in `getPresetInfo`. Example from a Belgian DAB receiver:
+Home Assistant registers an integration's actions once, under one name, for **all** its devices. That is why an action needs a target when you have more than one MusicCast device. You can target:
 
-| Slot | Station |
-|---|---|
-| 1 | Joe |
-| 2 | Joe Easy |
-| 3 | Joe Lage Landen |
-| … | … |
+- the **device**, or
+- **any entity of it**, for example the `media_player` of the core MusicCast integration (`media_player.living`).
 
-Run `tuner_get_preset_info` (or look at the attributes of *Tuner preset*) to see your own list.
+The target can be left out when only one MusicCast device has this extension.
+
+For the everyday "play this station" case you do not need an action at all: the preset selects belong to their device, so the standard `select.select_option` action on `select.living_dab_radio_preset` is enough:
+
+```yaml
+- action: select.select_option
+  target:
+    entity_id: select.living_dab_radio_preset
+  data:
+    option: "1: Joe"
+```
 
 ## Requirements
 
 - Home Assistant **Core 2025.1+**
-- The core **Yamaha MusicCast** integration set up for the receiver
-- A MusicCast receiver reachable on your network (HTTP, port 80)
+- The core **Yamaha MusicCast** integration set up for the device
+- A MusicCast device reachable on your network (HTTP, port 80)
 
 ## Installation via HACS
 
@@ -90,7 +111,7 @@ Run `tuner_get_preset_info` (or look at the attributes of *Tuner preset*) to see
 
 ## Configuration
 
-Go to **Settings → Devices & Services → Add Integration** and search for *Yamaha MusicCast REST extension*.
+Go to **Settings → Devices & Services → Add Integration** and search for *Yamaha MusicCast REST extension*. Repeat for every MusicCast device you want to extend.
 
 **Step 1** – choose the existing MusicCast device to extend.
 
@@ -98,25 +119,35 @@ Go to **Settings → Devices & Services → Add Integration** and search for *Ya
 
 | Setting | Default | Range | Description |
 |---|---|---|---|
-| IP address | *(from MusicCast)* | IP / host name | Receiver address |
-| Default zone | `main` | `main`, `zone2`, `zone3`, `zone4` | Used when an action has no `zone` |
-| Default tuner band | `dab` | `dab`, `fm`, `am`, `common` | Used when an action has no `band`, and for the preset list |
-| Refresh interval | `30` s | 5–3600 s | How often the station and preset sensors are read |
-| Switch to tuner when selecting a preset | on | on/off | The *Radio preset* select first sets the input to `tuner` |
+| IP address | *(from MusicCast)* | IP / host name | Address of this device |
+| Default zone | `main` | `main`, `zone2`, `zone3`, `zone4` | Used when an action has no `zone`, and for the status sensors |
+| Default tuner band | `dab` | `dab`, `fm`, `am`, `common` | Used when an action has no `band` |
+| Refresh interval | `30` s | 5–3600 s | How often the sensors are read |
+| Switch to tuner when selecting a preset | on | on/off | The DAB/FM radio preset selects first set the input to `tuner` |
 
 All settings can be changed later via **Configure** in the integration card.
 
 ## Examples
 
-### Start JOE on the receiver (preset 1)
+### Start JOE on the receiver (DAB preset 1)
 
 ```yaml
 - action: yamaha_musiccast_rest.tuner_recall_preset
   target:
-    device_id: <your MusicCast device>
+    entity_id: media_player.living
   data:
     num: 1
     switch_to_tuner: true
+```
+
+### Start JOE on a speaker without tuner (net radio preset 1)
+
+```yaml
+- action: yamaha_musiccast_rest.netusb_recall_preset
+  target:
+    entity_id: media_player.office
+  data:
+    num: 1
 ```
 
 ### Use a different zone or band
@@ -124,7 +155,7 @@ All settings can be changed later via **Configure** in the integration card.
 ```yaml
 - action: yamaha_musiccast_rest.tuner_recall_preset
   target:
-    device_id: <your MusicCast device>
+    entity_id: media_player.living
   data:
     zone: zone2
     band: fm
@@ -136,7 +167,7 @@ All settings can be changed later via **Configure** in the integration card.
 ```yaml
 - action: yamaha_musiccast_rest.tuner_get_play_info
   target:
-    device_id: <your MusicCast device>
+    entity_id: media_player.living
   response_variable: radio
 - action: notify.notify
   data:
@@ -148,7 +179,7 @@ All settings can be changed later via **Configure** in the integration card.
 ```yaml
 - action: yamaha_musiccast_rest.call_api
   target:
-    device_id: <your MusicCast device>
+    entity_id: media_player.living
   data:
     path: tuner/recallPreset
     params:
@@ -164,13 +195,18 @@ All settings can be changed later via **Configure** in the integration card.
 A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner preset itself. Two ways to get a DAB station on it:
 
 1. **Group it with a receiver that has a tuner** and recall the tuner preset on the receiver; the grouped speaker follows.
-2. **Use its own net radio presets**: store the station as a preset in the MusicCast app, then use the *Net radio preset* select or `netusb_recall_preset`.
+2. **Use its own net radio presets**: store the station as a preset in the MusicCast app, then use the *Net radio preset* select or `netusb_recall_preset`. This is the same station, but a different stream, so it can run a few seconds behind the receiver's DAB feed.
+
+## Upgrading
+
+- **0.3.0:** *Radio preset* was renamed to **DAB radio preset**. The existing entity is migrated automatically (`select.<name>_radio_preset` becomes `select.<name>_dab_radio_preset`); update automations or dashboards that refer to the old entity id.
+- Devices that answered HTTP errors for endpoints they do not have used to show *unavailable*; they now keep working.
 
 ## Notes
 
 - The REST API is the receiver's own; available endpoints, bands and the number of presets depend on the model and region. Use `get_features` to see what yours supports.
 - Responses with a non-zero `response_code` are reported as errors (`3` unknown command, `4` invalid parameter, `5` receiver is guarded in its current state, …).
-- The *Tuner preset* sensor matches the station name against the preset list; if that fails it falls back to the preset number the receiver reports.
+- The *Tuner preset* sensor matches the station name against the preset list; if that fails it falls back to the preset number the receiver reports. The *Net radio preset* select matches the playing artist, album or track against the preset names.
 - The extension only talks to the IP address you configure, over plain HTTP on your local network, like the MusicCast app does.
 
 ## HACS Icon Note

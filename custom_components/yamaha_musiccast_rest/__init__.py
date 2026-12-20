@@ -12,10 +12,11 @@ from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.typing import ConfigType
@@ -100,9 +101,20 @@ async def async_setup_entry(
         features = None
     has_tuner = features is None or "tuner" in features
     has_netusb = features is None or "netusb" in features
+    # input id -> "tuner" | "netusb" | "none": tells what kind of play info an input has
+    input_types = {
+        item["id"]: item.get("play_info_type", "none")
+        for item in ((features or {}).get("system") or {}).get("input_list", [])
+        if isinstance(item, dict) and "id" in item
+    }
 
     coordinator = MusicCastRestCoordinator(
-        hass, entry, client, has_tuner=has_tuner, has_netusb=has_netusb
+        hass,
+        entry,
+        client,
+        has_tuner=has_tuner,
+        has_netusb=has_netusb,
+        input_types=input_types,
     )
     await coordinator.async_config_entry_first_refresh()
 
@@ -122,9 +134,29 @@ async def async_setup_entry(
         has_netusb=has_netusb,
     )
 
+    await _async_migrate_entities(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_migrate_entities(
+    hass: HomeAssistant, entry: MusicCastRestConfigEntry
+) -> None:
+    """0.2 -> 0.3: 'Radio preset' became 'DAB radio preset' (new unique id and entity id)."""
+    registry = er.async_get(hass)
+
+    @callback
+    def _migrate(item: er.RegistryEntry) -> dict[str, str] | None:
+        if item.unique_id != f"{entry.entry_id}_radio_preset":
+            return None
+        update = {"new_unique_id": f"{entry.entry_id}_dab_preset"}
+        new_id = item.entity_id.replace("_radio_preset", "_dab_radio_preset")
+        if new_id != item.entity_id and registry.async_get(new_id) is None:
+            update["new_entity_id"] = new_id
+        return update
+
+    await er.async_migrate_entries(hass, entry.entry_id, _migrate)
 
 
 async def async_unload_entry(

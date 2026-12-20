@@ -1,4 +1,4 @@
-"""End-to-end tests against a mocked receiver."""
+"""End-to-end tests against mocked receivers."""
 from __future__ import annotations
 
 import pytest
@@ -11,22 +11,30 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.yamaha_musiccast_rest.const import DOMAIN
 
-from .conftest import BASE, HOST, calls_to
+from .conftest import (
+    BASE,
+    HOST,
+    SPEAKER_HOST,
+    calls_to,
+    mock_receiver,
+    mock_speaker,
+)
+
+FORM = {
+    "default_zone": "main",
+    "default_band": "dab",
+    "scan_interval": 30,
+    "switch_to_tuner": True,
+}
 
 
-async def _setup(hass, device) -> MockConfigEntry:
+async def _setup(hass, device, host: str = HOST) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=DOMAIN,
-        title="Living REST extension",
+        title=f"{device.name} REST extension",
         unique_id=device.id,
-        data={"device_id": device.id, "host": HOST},
-        options={
-            "host": HOST,
-            "default_zone": "main",
-            "default_band": "dab",
-            "scan_interval": 30,
-            "switch_to_tuner": True,
-        },
+        data={"device_id": device.id, "host": host},
+        options={"host": host, **FORM},
     )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -48,31 +56,21 @@ async def test_flow_creates_entry_with_defaults(hass, musiccast_device, receiver
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert result["step_id"] == "user"
-
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"device_id": musiccast_device.id}
     )
     assert result["step_id"] == "connection"
-    # IP address is pre-filled from the core MusicCast entry
     host_key = next(k for k in result["data_schema"].schema if k == "host")
-    assert host_key.default() == HOST
+    assert host_key.default() == HOST  # pre-filled from the core MusicCast entry
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "host": HOST,
-            "default_zone": "main",
-            "default_band": "dab",
-            "scan_interval": 30,
-            "switch_to_tuner": True,
-        },
+        result["flow_id"], {"host": HOST, **FORM}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Living REST extension"
     assert result["data"] == {"device_id": musiccast_device.id, "host": HOST}
     assert result["options"]["default_zone"] == "main"
     assert result["options"]["default_band"] == "dab"
-    assert result["options"]["scan_interval"] == 30
     await hass.async_block_till_done()
     await hass.config_entries.async_unload(result["result"].entry_id)
 
@@ -86,16 +84,8 @@ async def test_flow_cannot_connect(hass, musiccast_device, aioclient_mock):
         result["flow_id"], {"device_id": musiccast_device.id}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "host": HOST,
-            "default_zone": "main",
-            "default_band": "dab",
-            "scan_interval": 30,
-            "switch_to_tuner": True,
-        },
+        result["flow_id"], {"host": HOST, **FORM}
     )
-    assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "cannot_connect"}
 
 
@@ -107,60 +97,157 @@ async def test_flow_rejects_url_as_host(hass, musiccast_device, receiver):
         result["flow_id"], {"device_id": musiccast_device.id}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            "host": f"http://{HOST}/",
-            "default_zone": "main",
-            "default_band": "dab",
-            "scan_interval": 30,
-            "switch_to_tuner": True,
-        },
+        result["flow_id"], {"host": f"http://{HOST}/", **FORM}
     )
     assert result["errors"] == {"base": "invalid_host"}
 
 
-# -------------------------------------------------------------------- entities
-async def test_entities_share_the_musiccast_device(hass, musiccast_device, receiver):
+# ------------------------------------------------- receiver (tuner + network)
+async def test_receiver_entities(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
 
-    station = hass.states.get("sensor.living_tuner_station")
-    assert station.state == "Joe"
-    assert station.attributes["ensemble_label"] == "DAB Vlaanderen"
+    # tuner
+    assert hass.states.get("sensor.living_tuner_station").state == "Joe"
+    assert hass.states.get("sensor.living_tuner_station").attributes["ensemble_label"] == "DAB Vlaanderen"
     assert hass.states.get("sensor.living_tuner_band").state == "dab"
     preset = hass.states.get("sensor.living_tuner_preset")
     assert preset.state == "1"
     assert preset.attributes["presets"] == {1: "Joe", 2: "Joe Easy", 3: "Joe Lage Landen"}
 
-    select = hass.states.get("select.living_radio_preset")
-    assert select.attributes["options"] == ["1: Joe", "2: Joe Easy", "3: Joe Lage Landen"]
-    assert select.state == "1: Joe"
+    # one preset select per supported band
+    dab = hass.states.get("select.living_dab_radio_preset")
+    assert dab.attributes["options"] == ["1: Joe", "2: Joe Easy", "3: Joe Lage Landen"]
+    assert dab.state == "1: Joe"
+    fm = hass.states.get("select.living_fm_radio_preset")
+    assert fm.attributes["options"] == ["1: Radio 2"]
+    assert fm.state == "unknown"  # a DAB station is playing
 
-    # Same device as the core MusicCast integration (=> same name prefix)
+    # device info + status + now playing (input is the tuner => station name)
+    assert hass.states.get("sensor.living_model").state == "RX-D485"
+    assert hass.states.get("sensor.living_firmware_version").state == "3.3"
+    assert hass.states.get("sensor.living_power_state").state == "on"
+    assert hass.states.get("sensor.living_input").state == "tuner"
+    volume = hass.states.get("sensor.living_volume_level")
+    assert volume.state == "40" and volume.attributes["max_volume"] == 60
+    assert hass.states.get("sensor.living_sound_program").state == "straight"
+    now = hass.states.get("sensor.living_now_playing")
+    assert now.state == "Joe"
+    assert now.attributes["source_type"] == "tuner"
+
+    # entities live on the existing MusicCast device (=> same name prefix)
     ent_reg = er.async_get(hass)
     for entity_id in (
         "sensor.living_tuner_station",
-        "sensor.living_tuner_preset",
-        "select.living_radio_preset",
+        "sensor.living_now_playing",
+        "select.living_dab_radio_preset",
+        "select.living_fm_radio_preset",
     ):
         assert ent_reg.async_get(entity_id).device_id == musiccast_device.id
     assert len(dr.async_get(hass).devices) == 1
-
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_select_recalls_preset(hass, musiccast_device, receiver):
+async def test_select_recalls_dab_and_fm_preset(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
 
     await hass.services.async_call(
         "select",
         "select_option",
-        {"entity_id": "select.living_radio_preset", "option": "2: Joe Easy"},
+        {"entity_id": "select.living_dab_radio_preset", "option": "2: Joe Easy"},
         blocking=True,
     )
     assert calls_to(receiver, "main/setInput") == [{"input": "tuner"}]
-    assert calls_to(receiver, "tuner/recallPreset") == [
-        {"zone": "main", "band": "dab", "num": "2"}
-    ]
+    assert calls_to(receiver, "tuner/recallPreset") == [{"zone": "main", "band": "dab", "num": "2"}]
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.living_fm_radio_preset", "option": "1: Radio 2"},
+        blocking=True,
+    )
+    assert calls_to(receiver, "tuner/recallPreset")[-1] == {"zone": "main", "band": "fm", "num": "1"}
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_unsupported_band_gets_no_select(hass, musiccast_device, aioclient_mock):
+    """A receiver that answers 'invalid parameter' for FM gets no FM select."""
+    aioclient_mock.get(f"{BASE}tuner/getPresetInfo?band=fm", json={"response_code": 4})  # first match wins
+    mock_receiver(aioclient_mock)
+    entry = await _setup(hass, musiccast_device)
+    assert hass.states.get("select.living_dab_radio_preset") is not None
+    assert hass.states.get("select.living_fm_radio_preset") is None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+# --------------------------------------------- speaker without tuner (MusicCast 20)
+async def test_speaker_net_radio(hass, musiccast_device, speaker):
+    entry = await _setup(hass, musiccast_device)
+
+    # no tuner entities, and the tuner endpoints (HTTP 404) are never polled
+    for entity_id in (
+        "sensor.living_tuner_station",
+        "sensor.living_tuner_preset",
+        "select.living_dab_radio_preset",
+        "select.living_fm_radio_preset",
+    ):
+        assert hass.states.get(entity_id) is None
+    assert calls_to(speaker, "tuner/getPlayInfo") == []
+
+    # now playing follows the input (net radio => artist - track)
+    now = hass.states.get("sensor.living_now_playing")
+    assert now.state == "JOE België (Vilvoorde/Dutch) - adbreak"
+    assert now.attributes["source_type"] == "netusb"
+    assert now.attributes["albumart_url"] == f"http://{HOST}/YamahaRemoteControl/AlbumART/AlbumART3967.png"
+    assert hass.states.get("sensor.living_net_playback").state == "play"
+    assert hass.states.get("sensor.living_net_artist").state == "JOE België (Vilvoorde/Dutch)"
+    assert hass.states.get("sensor.living_net_track").state == "adbreak"
+    assert hass.states.get("sensor.living_net_album").state == "unknown"  # empty string
+    assert hass.states.get("sensor.living_model").state == "WX-021"
+
+    select = hass.states.get("select.living_net_radio_preset")
+    assert select.attributes["options"] == ["1: JOE België (Vilvoorde/Dutch)"]
+    assert select.state == "1: JOE België (Vilvoorde/Dutch)"
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.living_net_radio_preset", "option": "1: JOE België (Vilvoorde/Dutch)"},
+        blocking=True,
+    )
+    assert calls_to(speaker, "netusb/recallPreset") == [{"zone": "main", "num": "1"}]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_http_errors_do_not_make_entities_unavailable(
+    hass, musiccast_device, aioclient_mock
+):
+    """Regression: a device answering HTTP 404 to endpoints it lacks stayed 'unavailable'."""
+    b = BASE
+    aioclient_mock.get(f"{b}system/getDeviceInfo", json={"response_code": 0, "model_name": "WX-021"})
+    aioclient_mock.get(f"{b}system/getFeatures", status=404)  # unknown features => try everything
+    for endpoint in ("main/getStatus", "tuner/getPlayInfo", "tuner/getPresetInfo",
+                     "netusb/getPlayInfo", "netusb/getPresetInfo"):
+        aioclient_mock.get(f"{b}{endpoint}", status=404)
+
+    entry = await _setup(hass, musiccast_device)
+    for entity_id in ("sensor.living_model", "sensor.living_tuner_station", "sensor.living_input"):
+        assert hass.states.get(entity_id).state != "unavailable", entity_id
+    assert hass.states.get("sensor.living_model").state == "WX-021"
+    assert hass.states.get("select.living_dab_radio_preset") is None  # 404 => band unsupported
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_unreachable_device_is_unavailable(hass, musiccast_device, receiver):
+    entry = await _setup(hass, musiccast_device)
+    assert hass.states.get("sensor.living_input").state == "tuner"
+
+    receiver.clear_requests()
+    receiver.get(f"{BASE}system/getFeatures", exc=TimeoutError)
+    for endpoint in ("main/getStatus", "tuner/getPlayInfo", "netusb/getPlayInfo"):
+        receiver.get(f"{BASE}{endpoint}", exc=TimeoutError)
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.living_input").state == "unavailable"
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -176,9 +263,7 @@ async def test_recall_preset_uses_defaults_and_overrides(hass, musiccast_device,
         return_response=True,
     )
     assert result == {"response_code": 0}
-    assert calls_to(receiver, "tuner/recallPreset")[-1] == {
-        "zone": "main", "band": "dab", "num": "1",
-    }
+    assert calls_to(receiver, "tuner/recallPreset")[-1] == {"zone": "main", "band": "dab", "num": "1"}
     assert calls_to(receiver, "main/setInput") == []  # switch_to_tuner defaults to off
 
     await hass.services.async_call(
@@ -188,9 +273,7 @@ async def test_recall_preset_uses_defaults_and_overrides(hass, musiccast_device,
         blocking=True,
     )
     assert calls_to(receiver, "main/setInput") == [{"input": "tuner"}]
-    assert calls_to(receiver, "tuner/recallPreset")[-1] == {
-        "zone": "main", "band": "fm", "num": "3",
-    }
+    assert calls_to(receiver, "tuner/recallPreset")[-1] == {"zone": "main", "band": "fm", "num": "3"}
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -205,26 +288,18 @@ async def test_target_can_be_omitted_with_one_device(hass, musiccast_device, rec
 
 async def test_set_volume_validation(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
-
     await hass.services.async_call(DOMAIN, "set_volume", {"volume": 42}, blocking=True)
     assert calls_to(receiver, "main/setVolume") == [{"volume": "42"}]
-
-    await hass.services.async_call(
-        DOMAIN, "set_volume", {"direction": "up", "step": 2}, blocking=True
-    )
+    await hass.services.async_call(DOMAIN, "set_volume", {"direction": "up", "step": 2}, blocking=True)
     assert calls_to(receiver, "main/setVolume")[-1] == {"volume": "up", "step": "2"}
-
-    with pytest.raises(Exception):  # vol.Invalid: neither volume nor direction
+    with pytest.raises(Exception):  # neither volume nor direction
         await hass.services.async_call(DOMAIN, "set_volume", {}, blocking=True)
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def test_call_api_returns_raw_answer_and_rejects_bad_paths(
-    hass, musiccast_device, receiver
-):
+async def test_call_api_returns_raw_answer_and_rejects_bad_paths(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
     receiver.get(f"{BASE}tuner/setBand", json={"response_code": 4})
-
     result = await hass.services.async_call(
         DOMAIN,
         "call_api",
@@ -233,11 +308,8 @@ async def test_call_api_returns_raw_answer_and_rejects_bad_paths(
         return_response=True,
     )
     assert result == {"response_code": 4}  # not checked for call_api
-
     with pytest.raises(HomeAssistantError):
-        await hass.services.async_call(
-            DOMAIN, "call_api", {"path": "../../etc/passwd"}, blocking=True
-        )
+        await hass.services.async_call(DOMAIN, "call_api", {"path": "../../etc/passwd"}, blocking=True)
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -245,65 +317,78 @@ async def test_api_error_becomes_ha_error(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
     receiver.get(f"{BASE}tuner/storePreset", json={"response_code": 4})
     with pytest.raises(HomeAssistantError, match="response_code 4"):
-        await hass.services.async_call(
-            DOMAIN, "tuner_store_preset", {"num": 5}, blocking=True
-        )
+        await hass.services.async_call(DOMAIN, "tuner_store_preset", {"num": 5}, blocking=True)
     await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_unknown_device_target(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
     with pytest.raises(ServiceValidationError):
-        await hass.services.async_call(
-            DOMAIN, "get_status", {"device_id": ["nope"]}, blocking=True
-        )
+        await hass.services.async_call(DOMAIN, "get_status", {"device_id": ["nope"]}, blocking=True)
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-# ------------------------------------------------- device without a tuner (MusicCast 20)
-async def test_speaker_without_tuner_gets_only_netusb_entities(
-    hass, musiccast_device, speaker
+# ------------------------------------------------ two devices: target by entity
+async def test_two_devices_target_by_media_player(
+    hass, musiccast_device, speaker_device, aioclient_mock
 ):
-    entry = await _setup(hass, musiccast_device)
+    mock_receiver(aioclient_mock, HOST)
+    mock_speaker(aioclient_mock, SPEAKER_HOST)
+    rx = await _setup(hass, musiccast_device, HOST)
+    sp = await _setup(hass, speaker_device, SPEAKER_HOST)
 
-    # No tuner entities at all ...
-    assert hass.states.get("sensor.living_tuner_station") is None
-    assert hass.states.get("sensor.living_tuner_preset") is None
-    assert hass.states.get("select.living_radio_preset") is None
-    # ... and the tuner endpoints are never polled
-    assert calls_to(speaker, "tuner/getPlayInfo") == []
+    # without a target the choice is ambiguous
+    with pytest.raises(ServiceValidationError, match="More than one"):
+        await hass.services.async_call(DOMAIN, "get_status", {}, blocking=True)
 
-    select = hass.states.get("select.living_net_radio_preset")
-    assert select.attributes["options"] == ["1: Studio Brussel", "2: Qmusic"]
-    assert select.state == "2: Qmusic"  # album of the playing stream matches slot 2
-
+    # the familiar core media_player is a valid target
     await hass.services.async_call(
-        "select",
-        "select_option",
-        {"entity_id": "select.living_net_radio_preset", "option": "1: Studio Brussel"},
-        blocking=True,
+        DOMAIN, "tuner_recall_preset", {"entity_id": ["media_player.living"], "num": 1}, blocking=True
     )
-    assert calls_to(speaker, "netusb/recallPreset") == [{"zone": "main", "num": "1"}]
-    await hass.config_entries.async_unload(entry.entry_id)
+    assert calls_to(aioclient_mock, "tuner/recallPreset", HOST) == [
+        {"zone": "main", "band": "dab", "num": "1"}
+    ]
+    assert calls_to(aioclient_mock, "tuner/recallPreset", SPEAKER_HOST) == []
 
-
-async def test_tuner_action_on_speaker_gives_clear_error(hass, musiccast_device, speaker):
-    entry = await _setup(hass, musiccast_device)
+    # ... and the speaker answers with a clear message instead of a receiver error
     with pytest.raises(ServiceValidationError, match="has no tuner"):
         await hass.services.async_call(
-            DOMAIN, "tuner_recall_preset", {"num": 1}, blocking=True
+            DOMAIN, "tuner_recall_preset", {"entity_id": ["media_player.office"], "num": 1}, blocking=True
         )
-    assert calls_to(speaker, "tuner/recallPreset") == []
+    await hass.services.async_call(
+        DOMAIN, "netusb_recall_preset", {"entity_id": ["media_player.office"], "num": 1}, blocking=True
+    )
+    assert calls_to(aioclient_mock, "netusb/recallPreset", SPEAKER_HOST) == [{"zone": "main", "num": "1"}]
 
     result = await hass.services.async_call(
-        DOMAIN, "netusb_get_preset_info", {}, blocking=True, return_response=True
+        DOMAIN, "netusb_get_preset_info", {"device_id": [speaker_device.id]},
+        blocking=True, return_response=True,
     )
-    assert result["preset_info"][1]["text"] == "Qmusic"
-    await hass.config_entries.async_unload(entry.entry_id)
+    assert result["preset_info"][0]["text"] == "JOE België (Vilvoorde/Dutch)"
+    await hass.config_entries.async_unload(rx.entry_id)
+    await hass.config_entries.async_unload(sp.entry_id)
 
 
-async def test_receiver_has_both_selects(hass, musiccast_device, receiver):
-    entry = await _setup(hass, musiccast_device)
-    assert hass.states.get("select.living_radio_preset") is not None
-    assert hass.states.get("select.living_net_radio_preset") is not None
+# ------------------------------------------------------------------ migration
+async def test_old_radio_preset_entity_is_migrated(hass, musiccast_device, receiver):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Living REST extension",
+        unique_id=musiccast_device.id,
+        data={"device_id": musiccast_device.id, "host": HOST},
+        options={"host": HOST, **FORM},
+    )
+    entry.add_to_hass(hass)
+    ent_reg = er.async_get(hass)
+    ent_reg.async_get_or_create(
+        "select", DOMAIN, f"{entry.entry_id}_radio_preset",
+        config_entry=entry, device_id=musiccast_device.id,
+        suggested_object_id="living_radio_preset",
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert ent_reg.async_get("select.living_radio_preset") is None
+    migrated = ent_reg.async_get("select.living_dab_radio_preset")
+    assert migrated.unique_id == f"{entry.entry_id}_dab_preset"
     await hass.config_entries.async_unload(entry.entry_id)

@@ -22,6 +22,7 @@ MAX_SCAN_INTERVAL = 3600
 
 ZONES = ["main", "zone2", "zone3", "zone4"]
 BANDS = ["dab", "fm", "am", "common"]
+TUNER_PRESET_BANDS = ("dab", "fm")  # bands that get a preset select
 DIRECTIONS = ["next", "previous"]
 PLAYBACK_COMMANDS = ["play", "stop", "pause", "play_pause", "previous", "next"]
 POWER_STATES = ["on", "standby", "toggle"]
@@ -32,6 +33,7 @@ PRESET_REFRESH_SECONDS = 600  # how often the preset list is re-read from the re
 
 # Service / field names
 ATTR_DEVICE_ID = "device_id"
+ATTR_ENTITY_ID = "entity_id"
 ATTR_ZONE = "zone"
 ATTR_BAND = "band"
 ATTR_NUM = "num"

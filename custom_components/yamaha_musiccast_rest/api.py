@@ -78,6 +78,12 @@ class MusicCastRestClient:
                 async with self._session.get(url, params=query) as resp:
                     resp.raise_for_status()
                     data = await resp.json(content_type=None)
+        except aiohttp.ClientResponseError as err:
+            # The device is reachable but refuses the call (e.g. HTTP 404 for an
+            # endpoint it does not have). That is *not* "device offline".
+            raise MusicCastApiError(
+                f"{self.host} answered HTTP {err.status} for {path}", err.status
+            ) from err
         except (TimeoutError, aiohttp.ClientError) as err:
             raise MusicCastConnectionError(
                 f"Cannot reach {self.host}: {err}"

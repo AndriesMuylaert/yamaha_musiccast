@@ -1,6 +1,6 @@
 """Select entities that list the receiver's presets and recall one.
 
-* *Radio preset*: tuner (DAB/FM/AM) presets, only on devices with a tuner.
+* *DAB radio preset* / *FM radio preset*: tuner presets of each band the device supports.
 * *Net radio preset*: NetUSB presets (net radio favourites, ...), on devices with
   network sources. This is the one to use on speakers without a tuner.
 """
@@ -14,7 +14,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import MusicCastApiError
-from .const import CONF_SWITCH_TO_TUNER, DEFAULT_SWITCH_TO_TUNER
+from .const import CONF_SWITCH_TO_TUNER, DEFAULT_SWITCH_TO_TUNER, TUNER_PRESET_BANDS
 from .coordinator import current_netusb_preset, current_preset
 from .entity import MusicCastRestEntity
 
@@ -28,8 +28,12 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     entities: list[SelectEntity] = []
-    if entry.runtime_data.has_tuner:
-        entities.append(MusicCastRestPresetSelect(entry))
+    data = entry.runtime_data
+    if data.has_tuner:
+        # bands that answered getPresetInfo; if that could not be probed yet, offer both
+        bands = data.coordinator.tuner_bands
+        for band in bands if bands is not None else TUNER_PRESET_BANDS:
+            entities.append(MusicCastRestPresetSelect(entry, band))
     if entry.runtime_data.has_netusb:
         entities.append(MusicCastRestNetUsbPresetSelect(entry))
     async_add_entities(entities)
@@ -47,16 +51,16 @@ def _slot(option: str) -> int:
 
 
 class MusicCastRestPresetSelect(MusicCastRestEntity, SelectEntity):
-    """Tuner presets. Options look like ``1: Joe`` (slot and station name)."""
+    """Tuner presets of one band. Options look like ``1: Joe`` (slot, station name)."""
 
-    _attr_translation_key = "radio_preset"
-
-    def __init__(self, entry: MusicCastRestConfigEntry) -> None:
-        super().__init__(entry, "radio_preset")
+    def __init__(self, entry: MusicCastRestConfigEntry, band: str) -> None:
+        super().__init__(entry, f"{band}_preset")
+        self._band = band
+        self._attr_translation_key = f"{band}_preset"
 
     @property
     def _presets(self) -> list[dict[str, Any]]:
-        return (self.coordinator.data or {}).get("presets", [])
+        return ((self.coordinator.data or {}).get("presets") or {}).get(self._band, [])
 
     @property
     def options(self) -> list[str]:
@@ -64,17 +68,16 @@ class MusicCastRestPresetSelect(MusicCastRestEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        slot = current_preset(self.coordinator.data)
+        slot = current_preset(self.coordinator.data, self._band)
         return next((_label(p) for p in self._presets if p["slot"] == slot), None)
 
     async def async_select_option(self, option: str) -> None:
         data = self._entry.runtime_data
         slot = _slot(option)
-        band = (self.coordinator.data or {}).get("preset_band") or data.default_band
         try:
             if self._entry.options.get(CONF_SWITCH_TO_TUNER, DEFAULT_SWITCH_TO_TUNER):
                 await data.client.set_input(data.default_zone, "tuner")
-            await data.client.tuner_recall_preset(data.default_zone, band, slot)
+            await data.client.tuner_recall_preset(data.default_zone, self._band, slot)
         except MusicCastApiError as err:
             raise HomeAssistantError(str(err)) from err
         await self.coordinator.async_request_refresh()

@@ -23,7 +23,7 @@
           "default_zone": "Used by actions when no zone is given.",
           "default_band": "Used by actions and the preset list when no band is given.",
           "scan_interval": "How often the current station and preset are read.",
-          "switch_to_tuner": "The 'Radio preset' select first sets the input to tuner."
+          "switch_to_tuner": "The DAB/FM radio preset selects first set the input to tuner."
         }
       }
     },
@@ -54,7 +54,7 @@
           "default_zone": "Used by actions when no zone is given.",
           "default_band": "Used by actions and the preset list when no band is given.",
           "scan_interval": "How often the current station and preset are read.",
-          "switch_to_tuner": "The 'Radio preset' select first sets the input to tuner."
+          "switch_to_tuner": "The DAB/FM radio preset selects first set the input to tuner."
         }
       }
     },
@@ -66,6 +66,30 @@
   },
   "entity": {
     "sensor": {
+      "model": {
+        "name": "Model"
+      },
+      "firmware_version": {
+        "name": "Firmware version"
+      },
+      "api_version": {
+        "name": "API version"
+      },
+      "power": {
+        "name": "Power state"
+      },
+      "input": {
+        "name": "Input"
+      },
+      "volume_level": {
+        "name": "Volume level"
+      },
+      "sound_program": {
+        "name": "Sound program"
+      },
+      "now_playing": {
+        "name": "Now playing"
+      },
       "tuner_band": {
         "name": "Tuner band"
       },
@@ -74,11 +98,26 @@
       },
       "tuner_preset": {
         "name": "Tuner preset"
+      },
+      "netusb_playback": {
+        "name": "Net playback"
+      },
+      "netusb_artist": {
+        "name": "Net artist"
+      },
+      "netusb_album": {
+        "name": "Net album"
+      },
+      "netusb_track": {
+        "name": "Net track"
       }
     },
     "select": {
-      "radio_preset": {
-        "name": "Radio preset"
+      "dab_preset": {
+        "name": "DAB radio preset"
+      },
+      "fm_preset": {
+        "name": "FM radio preset"
       },
       "netusb_preset": {
         "name": "Net radio preset"

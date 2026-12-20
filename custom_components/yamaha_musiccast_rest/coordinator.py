@@ -1,8 +1,9 @@
-"""Data coordinator: polls the tuner / NetUSB state and the preset lists."""
+"""Data coordinator: status, tuner / NetUSB play info and the preset lists."""
 from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Awaitable
 from datetime import timedelta
 from typing import Any
 
@@ -12,15 +13,19 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import MusicCastApiError, MusicCastConnectionError, MusicCastRestClient
 from .const import (
-    CONF_DEFAULT_BAND,
+    CONF_DEFAULT_ZONE,
     CONF_SCAN_INTERVAL,
-    DEFAULT_BAND,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_ZONE,
     DOMAIN,
     PRESET_REFRESH_SECONDS,
+    TUNER_PRESET_BANDS,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+# response_code 3/4 or HTTP 400/404: the device does not know that call/parameter.
+UNSUPPORTED_CODES = {3, 4, 400, 404}
 
 
 def parse_presets(info: dict[str, Any]) -> list[dict[str, Any]]:
@@ -42,21 +47,35 @@ def parse_presets(info: dict[str, Any]) -> list[dict[str, Any]]:
     return presets
 
 
-def current_preset(data: dict[str, Any] | None) -> int | None:
-    """Best guess of the tuner preset slot that is playing right now."""
+def active_block(data: dict[str, Any]) -> dict[str, Any]:
+    """The part of ``tuner/getPlayInfo`` for the active band (``dab``/``fm``/...)."""
+    play = data.get("play") or {}
+    block = play.get(play.get("band"))
+    return block if isinstance(block, dict) else {}
+
+
+def current_preset(data: dict[str, Any] | None, band: str | None = None) -> int | None:
+    """Best guess of the tuner preset slot that is playing now (for ``band``)."""
     if not data:
         return None
     play = data.get("play") or {}
-    band = play.get("band")
-    if not band or band != data.get("preset_band"):
+    band = band or play.get("band")
+    if not band or play.get("band") != band:
         return None
     block = play.get(band) if isinstance(play.get(band), dict) else {}
 
-    label = (block.get("service_label") or "").strip().casefold()
-    if label:
-        for preset in data.get("presets", []):
-            if preset["text"].casefold() == label:
-                return preset["slot"]
+    # Names first: DAB presets carry the station name, so this is reliable.
+    labels = {
+        str(value).strip().casefold()
+        for value in (
+            block.get("service_label"),
+            (play.get("rds") or {}).get("program_service") if band == "fm" else None,
+        )
+        if value
+    }
+    for preset in (data.get("presets") or {}).get(band, []):
+        if preset["text"].casefold() in labels:
+            return preset["slot"]
 
     reported = block.get("preset")
     if isinstance(reported, int) and reported > 0:
@@ -83,7 +102,7 @@ def current_netusb_preset(data: dict[str, Any] | None) -> int | None:
 
 
 class MusicCastRestCoordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Polls the tuner and/or NetUSB state, depending on what the device has."""
+    """Polls what the device supports; one failing endpoint never marks it offline."""
 
     def __init__(
         self,
@@ -93,6 +112,7 @@ class MusicCastRestCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         *,
         has_tuner: bool,
         has_netusb: bool,
+        input_types: dict[str, str],
     ) -> None:
         interval = int(entry.options.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL))
         super().__init__(
@@ -105,69 +125,95 @@ class MusicCastRestCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         self.has_tuner = has_tuner
         self.has_netusb = has_netusb
-        self._presets: list[dict[str, Any]] = []
-        self._presets_band: str | None = None
-        self._presets_read_at: float | None = None
+        self.input_types = input_types
+        # Tuner bands that answer getPresetInfo; None until probed successfully.
+        self.tuner_bands: list[str] | None = None
+        self._presets: dict[str, list[dict[str, Any]]] = {}
+        self._presets_read_at: dict[str, float] = {}
         self._netusb_presets: list[dict[str, Any]] = []
         self._netusb_presets_read_at: float | None = None
+        self._device_info: dict[str, Any] = {}
 
     @staticmethod
     def _stale(read_at: float | None) -> bool:
         return read_at is None or time.monotonic() - read_at > PRESET_REFRESH_SECONDS
 
-    async def _async_update_data(self) -> dict[str, Any]:
+    @staticmethod
+    async def _optional(call: Awaitable[dict[str, Any]], what: str) -> dict[str, Any]:
+        """Await ``call``; an error *answer* from the device gives ``{}``."""
         try:
+            return await call
+        except MusicCastConnectionError:
+            raise
+        except MusicCastApiError as err:
+            _LOGGER.debug("%s failed: %s", what, err)
+            return {}
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        zone = self.config_entry.options.get(CONF_DEFAULT_ZONE, DEFAULT_ZONE)
+        try:
+            if not self._device_info:
+                self._device_info = await self._optional(
+                    self.client.get_device_info(), "system/getDeviceInfo"
+                )
+            status = await self._optional(
+                self.client.get_status(zone), f"{zone}/getStatus"
+            )
             play = await self._async_update_tuner() if self.has_tuner else {}
             netusb_play = await self._async_update_netusb() if self.has_netusb else {}
         except MusicCastConnectionError as err:
             raise UpdateFailed(str(err)) from err
 
         return {
+            "device_info": self._device_info,
+            "status": status,
             "play": play,
-            "presets": self._presets,
-            "preset_band": self._presets_band,
+            "presets": {band: list(items) for band, items in self._presets.items()},
             "netusb_play": netusb_play,
             "netusb_presets": self._netusb_presets,
+            "input_types": self.input_types,
         }
 
     async def _async_update_tuner(self) -> dict[str, Any]:
-        band = self.config_entry.options.get(CONF_DEFAULT_BAND, DEFAULT_BAND)
-        try:
-            play = await self.client.tuner_get_play_info()
-        except MusicCastConnectionError:
-            raise
-        except MusicCastApiError as err:
-            _LOGGER.debug("tuner/getPlayInfo failed: %s", err)
-            play = {}
+        play = await self._optional(self.client.tuner_get_play_info(), "tuner/getPlayInfo")
 
-        if self._stale(self._presets_read_at) or self._presets_band != band:
+        probing = self.tuner_bands is None
+        bands = list(TUNER_PRESET_BANDS) if probing else self.tuner_bands
+        supported: list[str] = []
+        transient_error = False
+        for band in bands:
+            if not probing and not self._stale(self._presets_read_at.get(band)):
+                continue
             try:
                 info = await self.client.tuner_get_preset_info(band)
-                self._presets = parse_presets(info)
-                self._presets_band = band
             except MusicCastConnectionError:
                 raise
             except MusicCastApiError as err:
-                _LOGGER.debug("tuner/getPresetInfo(%s) failed: %s", band, err)
-            self._presets_read_at = time.monotonic()  # also after errors: no hammering
+                if err.code in UNSUPPORTED_CODES:
+                    _LOGGER.debug("Tuner band %s not supported: %s", band, err)
+                else:
+                    transient_error = True
+                    _LOGGER.debug("tuner/getPresetInfo(%s) failed: %s", band, err)
+                continue
+            self._presets[band] = parse_presets(info)
+            self._presets_read_at[band] = time.monotonic()
+            supported.append(band)
+
+        # Only remember the probe result when no band failed for a transient reason
+        # (e.g. receiver busy), otherwise probe again at the next refresh.
+        if probing and not transient_error:
+            self.tuner_bands = supported
         return play
 
     async def _async_update_netusb(self) -> dict[str, Any]:
-        try:
-            play = await self.client.netusb_get_play_info()
-        except MusicCastConnectionError:
-            raise
-        except MusicCastApiError as err:
-            _LOGGER.debug("netusb/getPlayInfo failed: %s", err)
-            play = {}
-
+        play = await self._optional(
+            self.client.netusb_get_play_info(), "netusb/getPlayInfo"
+        )
         if self._stale(self._netusb_presets_read_at):
-            try:
-                info = await self.client.netusb_get_preset_info()
+            info = await self._optional(
+                self.client.netusb_get_preset_info(), "netusb/getPresetInfo"
+            )
+            if info:
                 self._netusb_presets = parse_presets(info)
-            except MusicCastConnectionError:
-                raise
-            except MusicCastApiError as err:
-                _LOGGER.debug("netusb/getPresetInfo failed: %s", err)
             self._netusb_presets_read_at = time.monotonic()
         return play
