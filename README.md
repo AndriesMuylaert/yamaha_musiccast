@@ -1,6 +1,9 @@
 # Yamaha MusicCast REST extension – Home Assistant Integration
 
-[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://github.com/hacs/integration)
+[![Open your Home Assistant instance and add this repository to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=AndriesMuylaert&repository=yamaha_musiccast&category=integration)
+
+[![HACS](https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge&logo=homeassistantcommunitystore&logoColor=white)](https://hacs.xyz/)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-blue.svg?style=for-the-badge&logo=homeassistant&logoColor=white)](https://www.home-assistant.io/)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-Andries%20Muylaert-ffdd00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/AndriesMuylaert)
 
 > **This integration was fully generated with [Claude](https://claude.ai) by Anthropic.**
@@ -160,6 +163,16 @@ For the everyday "play this station" case you do not need an action at all: the 
 - A MusicCast device reachable on your network (HTTP, port 80)
 
 ## Installation via HACS
+
+### One-click installation
+
+Click the button below:
+
+[![Open your Home Assistant instance and add this repository to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=AndriesMuylaert&repository=yamaha_musiccast&category=integration)
+
+Then install **Yamaha MusicCast REST extension** from HACS and restart Home Assistant.
+
+### Manual HACS installation
 
 1. Open HACS → **Integrations** → ⋮ menu → *Custom repositories*
 2. Add `https://github.com/AndriesMuylaert/yamaha_musiccast` as **Integration**
