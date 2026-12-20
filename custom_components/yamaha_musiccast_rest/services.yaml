@@ -241,6 +241,10 @@ netusb_get_play_info:
   target:
     device:
       integration: yamaha_musiccast_rest
+netusb_get_preset_info:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
 netusb_set_playback:
   target:
     device:

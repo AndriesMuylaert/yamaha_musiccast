@@ -153,6 +153,9 @@ class MusicCastRestClient:
     async def netusb_get_play_info(self) -> dict[str, Any]:
         return await self.async_request("netusb/getPlayInfo")
 
+    async def netusb_get_preset_info(self) -> dict[str, Any]:
+        return await self.async_request("netusb/getPresetInfo")
+
     async def netusb_set_playback(self, playback: str) -> dict[str, Any]:
         return await self.async_request("netusb/setPlayback", {"playback": playback})
 

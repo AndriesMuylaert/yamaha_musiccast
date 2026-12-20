@@ -79,6 +79,9 @@
     "select": {
       "radio_preset": {
         "name": "Radio preset"
+      },
+      "netusb_preset": {
+        "name": "Net radio preset"
       }
     }
   },
@@ -258,6 +261,10 @@
     "netusb_get_play_info": {
       "name": "NetUSB: get play info",
       "description": "netusb/getPlayInfo: what the network/USB source (Spotify, net radio, ...) is playing."
+    },
+    "netusb_get_preset_info": {
+      "name": "NetUSB: get preset info",
+      "description": "netusb/getPresetInfo: the stored net radio / streaming presets. The slot is the position in the list, starting at 1."
     },
     "netusb_set_playback": {
       "name": "NetUSB: playback control",

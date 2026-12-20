@@ -95,6 +95,9 @@ async def async_setup_entry(
     entry: MusicCastRestConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
+    # Devices without a tuner (e.g. MusicCast 20) get no tuner sensors.
+    if not entry.runtime_data.has_tuner:
+        return
     async_add_entities(MusicCastRestSensor(entry, desc) for desc in SENSORS)
 
 

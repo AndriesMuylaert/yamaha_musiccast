@@ -258,3 +258,52 @@ async def test_unknown_device_target(hass, musiccast_device, receiver):
             DOMAIN, "get_status", {"device_id": ["nope"]}, blocking=True
         )
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ------------------------------------------------- device without a tuner (MusicCast 20)
+async def test_speaker_without_tuner_gets_only_netusb_entities(
+    hass, musiccast_device, speaker
+):
+    entry = await _setup(hass, musiccast_device)
+
+    # No tuner entities at all ...
+    assert hass.states.get("sensor.living_tuner_station") is None
+    assert hass.states.get("sensor.living_tuner_preset") is None
+    assert hass.states.get("select.living_radio_preset") is None
+    # ... and the tuner endpoints are never polled
+    assert calls_to(speaker, "tuner/getPlayInfo") == []
+
+    select = hass.states.get("select.living_net_radio_preset")
+    assert select.attributes["options"] == ["1: Studio Brussel", "2: Qmusic"]
+    assert select.state == "2: Qmusic"  # album of the playing stream matches slot 2
+
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": "select.living_net_radio_preset", "option": "1: Studio Brussel"},
+        blocking=True,
+    )
+    assert calls_to(speaker, "netusb/recallPreset") == [{"zone": "main", "num": "1"}]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_tuner_action_on_speaker_gives_clear_error(hass, musiccast_device, speaker):
+    entry = await _setup(hass, musiccast_device)
+    with pytest.raises(ServiceValidationError, match="has no tuner"):
+        await hass.services.async_call(
+            DOMAIN, "tuner_recall_preset", {"num": 1}, blocking=True
+        )
+    assert calls_to(speaker, "tuner/recallPreset") == []
+
+    result = await hass.services.async_call(
+        DOMAIN, "netusb_get_preset_info", {}, blocking=True, return_response=True
+    )
+    assert result["preset_info"][1]["text"] == "Qmusic"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_receiver_has_both_selects(hass, musiccast_device, receiver):
+    entry = await _setup(hass, musiccast_device)
+    assert hass.states.get("select.living_radio_preset") is not None
+    assert hass.states.get("select.living_net_radio_preset") is not None
+    await hass.config_entries.async_unload(entry.entry_id)

@@ -134,6 +134,10 @@ async def _netusb_get_play_info(d, data):
     return await d.client.netusb_get_play_info()
 
 
+async def _netusb_get_preset_info(d, data):
+    return await d.client.netusb_get_preset_info()
+
+
 async def _netusb_set_playback(d, data):
     return await d.client.netusb_set_playback(data[ATTR_PLAYBACK])
 
@@ -192,6 +196,7 @@ SERVICES: dict[str, tuple[Any, Handler, bool]] = {
     "tuner_set_band": ({**_BAND}, _tuner_set_band, False),
     "tuner_set_dab_service": ({**_DIRECTION}, _tuner_set_dab_service, False),
     "netusb_get_play_info": ({}, _netusb_get_play_info, True),
+    "netusb_get_preset_info": ({}, _netusb_get_preset_info, True),
     "netusb_set_playback": (
         {vol.Required(ATTR_PLAYBACK): vol.In(PLAYBACK_COMMANDS)},
         _netusb_set_playback,
@@ -226,6 +231,20 @@ def _targets(hass: HomeAssistant, call: ServiceCall) -> list[MusicCastRestConfig
     )
 
 
+def _check_supported(entry: MusicCastRestConfigEntry, name: str) -> None:
+    """Give a clear error when an action needs a feature the device lacks."""
+    data = entry.runtime_data
+    if name.startswith("tuner_") and not data.has_tuner:
+        raise ServiceValidationError(
+            f"'{entry.title}' has no tuner (DAB/FM/AM), so {name} is not available. "
+            "Use the netusb_* actions for network sources such as net radio."
+        )
+    if name.startswith("netusb_") and not data.has_netusb:
+        raise ServiceValidationError(
+            f"'{entry.title}' has no network (NetUSB) sources, so {name} is not available."
+        )
+
+
 def async_register_services(hass: HomeAssistant) -> None:
     """Register all actions (idempotent)."""
     for name, (fields, handler, read_only) in SERVICES.items():
@@ -238,11 +257,15 @@ def async_register_services(hass: HomeAssistant) -> None:
             schema = fields
 
         async def _handle(
-            call: ServiceCall, _handler: Handler = handler, _ro: bool = read_only
+            call: ServiceCall,
+            name: str = name,
+            _handler: Handler = handler,
+            _ro: bool = read_only,
         ) -> dict[str, Any]:
             results: dict[str, dict[str, Any]] = {}
             for entry in _targets(hass, call):
                 data = entry.runtime_data
+                _check_supported(entry, name)
                 try:
                     results[entry.data[CONF_DEVICE_ID]] = await _handler(
                         data, dict(call.data)

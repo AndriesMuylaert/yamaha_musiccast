@@ -54,10 +54,44 @@ def musiccast_device(hass):
     )
 
 
+NETUSB_PLAY_INFO = {
+    "response_code": 0,
+    "input": "net_radio",
+    "playback": "play",
+    "artist": "",
+    "album": "Qmusic",
+    "track": "Some song",
+}
+
+NETUSB_PRESET_INFO = {
+    "response_code": 0,
+    "preset_info": [
+        {"input": "net_radio", "text": "Studio Brussel"},
+        {"input": "net_radio", "text": "Qmusic"},
+        {"input": "unknown", "text": ""},
+    ],
+}
+
+# MusicCast 20 (no tuner): features without a "tuner" section
+SPEAKER_FEATURES = {
+    "response_code": 0,
+    "system": {"zone_num": 1},
+    "zone": [{"id": "main"}],
+    "netusb": {"preset": {"num": 40}},
+}
+
+
 @pytest.fixture
 def receiver(aioclient_mock):
-    """Fake receiver answering the endpoints the integration polls."""
+    """Fake receiver (tuner + network sources) answering what the integration polls."""
     aioclient_mock.get(f"{BASE}system/getDeviceInfo", json={"response_code": 0, "model_name": "RX-A"})
+    aioclient_mock.get(
+        f"{BASE}system/getFeatures",
+        json={"response_code": 0, "tuner": {"preset": {"num": 40}}, "netusb": {"preset": {"num": 40}}},
+    )
+    aioclient_mock.get(f"{BASE}netusb/getPlayInfo", json=NETUSB_PLAY_INFO)
+    aioclient_mock.get(f"{BASE}netusb/getPresetInfo", json=NETUSB_PRESET_INFO)
+    aioclient_mock.get(f"{BASE}netusb/recallPreset", json={"response_code": 0})
     aioclient_mock.get(f"{BASE}tuner/getPlayInfo", json=PLAY_INFO)
     aioclient_mock.get(f"{BASE}tuner/getPresetInfo", json=PRESET_INFO)
     aioclient_mock.get(f"{BASE}tuner/recallPreset", json={"response_code": 0})
@@ -74,3 +108,16 @@ def calls_to(mock, endpoint: str) -> list[dict[str, str]]:
         for call in mock.mock_calls
         if str(call[1]).split("?")[0].endswith(endpoint)
     ]
+
+
+@pytest.fixture
+def speaker(aioclient_mock):
+    """Fake MusicCast 20: no tuner. Tuner endpoints answer 'invalid request'."""
+    aioclient_mock.get(f"{BASE}system/getDeviceInfo", json={"response_code": 0, "model_name": "WX-021"})
+    aioclient_mock.get(f"{BASE}system/getFeatures", json=SPEAKER_FEATURES)
+    aioclient_mock.get(f"{BASE}netusb/getPlayInfo", json=NETUSB_PLAY_INFO)
+    aioclient_mock.get(f"{BASE}netusb/getPresetInfo", json=NETUSB_PRESET_INFO)
+    aioclient_mock.get(f"{BASE}netusb/recallPreset", json={"response_code": 0})
+    aioclient_mock.get(f"{BASE}tuner/getPlayInfo", json={"response_code": 3})
+    aioclient_mock.get(f"{BASE}tuner/getPresetInfo", json={"response_code": 3})
+    return aioclient_mock

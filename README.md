@@ -19,8 +19,16 @@ It attaches to the device you already have, so entities and actions share its na
 | **Tuner band** | `sensor` | Active band (`dab`, `fm`, `am`) |
 | **Tuner station** | `sensor` | Station name (DAB service label, or RDS / frequency on FM). Attributes: ensemble, radio text (DLS), bit rate, quality, … |
 | **Tuner preset** | `sensor` | Preset slot that is playing now (attributes list all presets) |
-| **Radio preset** | `select` | Lists the receiver's presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
-| **REST actions** | `action` | 18 actions covering the calls below, plus a generic `call_api` |
+| **Radio preset** | `select` | Lists the tuner presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
+| **Net radio preset** | `select` | Lists the NetUSB presets (net radio favourites, …); picking one recalls it |
+| **REST actions** | `action` | 19 actions covering the calls below, plus a generic `call_api` |
+
+The extension reads `system/getFeatures` at start-up and only creates what the device supports:
+
+| Device | Example | Tuner sensors + *Radio preset* | *Net radio preset* |
+|---|---|:---:|:---:|
+| Receiver with DAB/FM tuner | RX-D485 | ✅ | ✅ |
+| Streaming speaker without tuner | MusicCast 20 | – | ✅ |
 
 All actions return the receiver's JSON, so they can be used with `response_variable`.
 
@@ -43,6 +51,7 @@ All actions return the receiver's JSON, so they can be used with `response_varia
 | `set_mute` | `<zone>/setMute` | `enable`, `zone` |
 | `get_status` | `<zone>/getStatus` | `zone` |
 | `netusb_get_play_info` | `netusb/getPlayInfo` | – |
+| `netusb_get_preset_info` | `netusb/getPresetInfo` | – |
 | `netusb_set_playback` | `netusb/setPlayback` | `playback` (`play`, `pause`, `stop`, `play_pause`, `previous`, `next`) |
 | `netusb_recall_preset` | `netusb/recallPreset` | `num`, `zone` |
 | `get_device_info` | `system/getDeviceInfo` | – |
@@ -50,6 +59,8 @@ All actions return the receiver's JSON, so they can be used with `response_varia
 | `call_api` | *any* | `path`, `params` |
 
 Every action is targeted at the MusicCast **device**. If only one MusicCast device has this extension, the target can be left out.
+
+`tuner_*` actions on a device without a tuner (and `netusb_*` actions on a device without network sources) are refused with a clear message instead of a receiver error.
 
 ### Preset numbers
 
@@ -147,6 +158,13 @@ All settings can be changed later via **Configure** in the integration card.
 ```
 
 `call_api` returns the raw answer without checking `response_code`, so you can inspect it yourself.
+
+## Devices without a tuner (e.g. MusicCast 20)
+
+A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner preset itself. Two ways to get a DAB station on it:
+
+1. **Group it with a receiver that has a tuner** and recall the tuner preset on the receiver; the grouped speaker follows.
+2. **Use its own net radio presets**: store the station as a preset in the MusicCast app, then use the *Net radio preset* select or `netusb_recall_preset`.
 
 ## Notes
 

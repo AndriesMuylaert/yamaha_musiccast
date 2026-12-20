@@ -13,14 +13,14 @@ from dataclasses import dataclass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import ConfigEntryError, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.typing import ConfigType
 
-from .api import MusicCastRestClient
+from .api import MusicCastApiError, MusicCastConnectionError, MusicCastRestClient
 from .const import (
     CONF_DEFAULT_BAND,
     CONF_DEFAULT_ZONE,
@@ -51,6 +51,10 @@ class MusicCastRestData:
 
     # Live defaults (options can change without recreating the object).
     entry: ConfigEntry
+
+    # Capabilities reported by system/getFeatures
+    has_tuner: bool = True
+    has_netusb: bool = True
 
     @property
     def default_zone(self) -> str:
@@ -84,7 +88,22 @@ async def async_setup_entry(
     host = entry.options.get(CONF_HOST, entry.data[CONF_HOST])
     client = MusicCastRestClient(async_get_clientsession(hass), host)
 
-    coordinator = MusicCastRestCoordinator(hass, entry, client)
+    # Ask the receiver what it can do: a tuner (DAB/FM/AM) and/or network sources.
+    # Speakers such as the MusicCast 20 have no tuner, only NetUSB presets.
+    features: dict | None
+    try:
+        features = await client.get_features()
+    except MusicCastConnectionError as err:
+        raise ConfigEntryNotReady(str(err)) from err
+    except MusicCastApiError as err:
+        _LOGGER.debug("system/getFeatures failed, assuming all features: %s", err)
+        features = None
+    has_tuner = features is None or "tuner" in features
+    has_netusb = features is None or "netusb" in features
+
+    coordinator = MusicCastRestCoordinator(
+        hass, entry, client, has_tuner=has_tuner, has_netusb=has_netusb
+    )
     await coordinator.async_config_entry_first_refresh()
 
     # Attach to the existing MusicCast device => same name prefix, same device page.
@@ -99,6 +118,8 @@ async def async_setup_entry(
         ),
         device_id=device.id,
         entry=entry,
+        has_tuner=has_tuner,
+        has_netusb=has_netusb,
     )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
