@@ -61,10 +61,24 @@
         "default": "mdi:import"
       }
     },
-    "switch": {
+    "button": {
       "power": {
         "default": "mdi:power"
       },
+      "tuner_previous_preset": {
+        "default": "mdi:skip-previous"
+      },
+      "tuner_next_preset": {
+        "default": "mdi:skip-next"
+      },
+      "dab_previous_station": {
+        "default": "mdi:rewind"
+      },
+      "dab_next_station": {
+        "default": "mdi:fast-forward"
+      }
+    },
+    "switch": {
       "mute": {
         "default": "mdi:volume-off",
         "state": {

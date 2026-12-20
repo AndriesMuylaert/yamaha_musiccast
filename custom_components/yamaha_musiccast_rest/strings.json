@@ -126,10 +126,24 @@
         "name": "Input source"
       }
     },
-    "switch": {
+    "button": {
       "power": {
         "name": "Power"
       },
+      "tuner_previous_preset": {
+        "name": "Previous tuner preset"
+      },
+      "tuner_next_preset": {
+        "name": "Next tuner preset"
+      },
+      "dab_previous_station": {
+        "name": "Previous DAB station"
+      },
+      "dab_next_station": {
+        "name": "Next DAB station"
+      }
+    },
+    "switch": {
       "mute": {
         "name": "Mute"
       }

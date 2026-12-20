@@ -422,7 +422,8 @@ async def test_area_target_selects_only_the_devices_in_it(
 async def test_controls_power_mute_volume_input(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
 
-    assert hass.states.get("switch.living_power").state == "on"
+    assert hass.states.get("switch.living_power") is None  # power is a button now
+    assert hass.states.get("button.living_power") is not None
     assert hass.states.get("switch.living_mute").state == "off"
     volume = hass.states.get("number.living_volume")
     assert volume.state == "40.0"
@@ -431,11 +432,8 @@ async def test_controls_power_mute_volume_input(hass, musiccast_device, receiver
     assert source.state == "tuner"
     assert source.attributes["options"] == ["tuner", "net_radio", "hdmi1"]
 
-    await hass.services.async_call("switch", "turn_off", {"entity_id": "switch.living_power"}, blocking=True)
-    assert calls_to(receiver, "main/setPower") == [{"power": "standby"}]
-
-    await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_power"}, blocking=True)
-    assert calls_to(receiver, "main/setPower")[-1] == {"power": "on"}
+    await hass.services.async_call("button", "press", {"entity_id": "button.living_power"}, blocking=True)
+    assert calls_to(receiver, "main/setPower") == [{"power": "toggle"}]
 
     await hass.services.async_call("switch", "turn_on", {"entity_id": "switch.living_mute"}, blocking=True)
     assert calls_to(receiver, "main/setMute") == [{"enable": "true"}]
@@ -474,9 +472,68 @@ async def test_control_error_is_reported(hass, musiccast_device, aioclient_mock)
 
 async def test_commands_are_shown_before_the_next_poll(hass, musiccast_device, receiver):
     entry = await _setup(hass, musiccast_device)
-    entry.runtime_data.coordinator.apply_status(power="standby", mute=True, volume=12, input="hdmi1")
-    assert hass.states.get("switch.living_power").state == "off"
+    entry.runtime_data.coordinator.apply_status(mute=True, volume=12, input="hdmi1")
     assert hass.states.get("switch.living_mute").state == "on"
     assert hass.states.get("number.living_volume").state == "12.0"
     assert hass.states.get("select.living_input_source").state == "hdmi1"
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ----------------------------------------------------------- buttons and ordering
+async def test_tuner_buttons(hass, musiccast_device, receiver):
+    entry = await _setup(hass, musiccast_device)
+    for entity_id, endpoint, query in (
+        ("button.living_next_tuner_preset", "tuner/switchPreset", {"dir": "next"}),
+        ("button.living_previous_tuner_preset", "tuner/switchPreset", {"dir": "previous"}),
+        ("button.living_next_dab_station", "tuner/setDabService", {"dir": "next"}),
+        ("button.living_previous_dab_station", "tuner/setDabService", {"dir": "previous"}),
+    ):
+        await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
+        assert calls_to(receiver, endpoint)[-1] == query, entity_id
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_speaker_only_gets_the_power_button(hass, musiccast_device, speaker):
+    entry = await _setup(hass, musiccast_device)
+    buttons = [s.entity_id for s in hass.states.async_all("button")]
+    assert buttons == ["button.living_power"]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_no_dab_buttons_without_dab(hass, musiccast_device, aioclient_mock):
+    aioclient_mock.get(f"{BASE}tuner/getPresetInfo?band=dab", json={"response_code": 4})
+    mock_receiver(aioclient_mock)
+    entry = await _setup(hass, musiccast_device)
+    assert hass.states.get("button.living_next_tuner_preset") is not None
+    assert hass.states.get("button.living_next_dab_station") is None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_old_power_switch_is_removed(hass, musiccast_device, receiver):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Living REST extension", unique_id=musiccast_device.id,
+        data={"device_id": musiccast_device.id, "host": HOST}, options={"host": HOST, **FORM},
+    )
+    entry.add_to_hass(hass)
+    ent_reg = er.async_get(hass)
+    ent_reg.async_get_or_create(
+        "switch", DOMAIN, f"{entry.entry_id}_power_switch", config_entry=entry,
+        device_id=musiccast_device.id, suggested_object_id="living_power",
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert ent_reg.async_get("switch.living_power") is None
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_service_targets_use_only_an_entity_filter():
+    """A 'device' filter in a target selector is no longer valid in Home Assistant."""
+    import pathlib
+
+    import yaml
+
+    path = pathlib.Path(__file__).parent.parent / "custom_components" / DOMAIN / "services.yaml"
+    for name, service in yaml.safe_load(path.read_text()).items():
+        assert service["target"] == {
+            "entity": {"integration": "yamaha_musiccast", "domain": "media_player"}
+        }, name

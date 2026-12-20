@@ -29,15 +29,18 @@ async def async_setup_entry(
 ) -> None:
     entities: list[SelectEntity] = []
     data = entry.runtime_data
+    # order: input source, FM presets, DAB presets, net radio presets
+    if data.inputs:
+        entities.append(MusicCastRestInputSelect(entry))
     if data.has_tuner:
         # bands that answered getPresetInfo; if that could not be probed yet, offer both
         bands = data.coordinator.tuner_bands
-        for band in bands if bands is not None else TUNER_PRESET_BANDS:
-            entities.append(MusicCastRestPresetSelect(entry, band))
-    if entry.runtime_data.has_netusb:
+        supported = bands if bands is not None else TUNER_PRESET_BANDS
+        for band in ("fm", "dab"):
+            if band in supported:
+                entities.append(MusicCastRestPresetSelect(entry, band))
+    if data.has_netusb:
         entities.append(MusicCastRestNetUsbPresetSelect(entry))
-    if data.inputs:
-        entities.append(MusicCastRestInputSelect(entry))
     async_add_entities(entities)
 
 

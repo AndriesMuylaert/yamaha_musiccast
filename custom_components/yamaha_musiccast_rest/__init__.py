@@ -37,10 +37,11 @@ from .services import async_register_services
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
-    Platform.SENSOR,
+    Platform.BUTTON,
     Platform.SELECT,
     Platform.SWITCH,
     Platform.NUMBER,
+    Platform.SENSOR,
 ]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -166,8 +167,16 @@ async def async_setup_entry(
 async def _async_migrate_entities(
     hass: HomeAssistant, entry: MusicCastRestConfigEntry
 ) -> None:
-    """0.2 -> 0.3: 'Radio preset' became 'DAB radio preset' (new unique id and entity id)."""
+    """Entity changes between versions.
+
+    * 0.3: 'Radio preset' became 'DAB radio preset' (new unique id and entity id).
+    * 0.5: the Power switch became a Power button; the old switch is removed.
+    """
     registry = er.async_get(hass)
+    if old_switch := registry.async_get_entity_id(
+        "switch", DOMAIN, f"{entry.entry_id}_power_switch"
+    ):
+        registry.async_remove(old_switch)
 
     @callback
     def _migrate(item: er.RegistryEntry) -> dict[str, str] | None:

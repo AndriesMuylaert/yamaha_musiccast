@@ -28,7 +28,9 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 | **DAB radio preset** | `select` | tuner (DAB) | Lists the DAB presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
 | **FM radio preset** | `select` | tuner (FM) | Same for the FM presets. Only created when the receiver answers for the FM band |
 | **Net radio preset** | `select` | network sources | Lists the NetUSB presets (net radio favourites, …); picking one recalls it |
-| **Power** | `switch` | – | On / standby of the default zone (`<zone>/setPower`) |
+| **Power** | `button` | – | Toggles power of the default zone (`<zone>/setPower`, `toggle`) |
+| **Previous / Next tuner preset** | `button` | tuner | Steps through the tuner presets (`tuner/switchPreset`) |
+| **Previous / Next DAB station** | `button` | tuner (DAB) | Steps through all DAB stations of the ensemble, not only the presets (`tuner/setDabService`) |
 | **Mute** | `switch` | – | Mute of the default zone (`<zone>/setMute`) |
 | **Volume** | `number` | – | Volume of the default zone in the receiver's own steps; the range comes from the receiver (`system/getFeatures`, or `max_volume` as fallback) |
 | **Input source** | `select` | – | Input of the default zone; the options are the receiver's input IDs (`tuner`, `net_radio`, `hdmi1`, …) |
@@ -41,6 +43,33 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 Sensors are never *unavailable* just because one endpoint is missing; only an unreachable device (timeout, no connection) makes them unavailable.
 
 The controls act on the **default zone** chosen in the configuration (`main`). Use the `set_power`, `set_input`, `set_volume` and `set_mute` actions with `zone` for another zone. A command is shown in Home Assistant at once and confirmed by an immediate refresh.
+
+### Controls in your preferred order
+
+Home Assistant decides the order of entities on the device page, so a dashboard card is the way to get a fixed order. Replace `living` with your device name:
+
+```yaml
+type: entities
+title: Living
+entities:
+  - button.living_power
+  - select.living_input_source
+  - select.living_fm_radio_preset
+  - select.living_dab_radio_preset
+  - type: buttons
+    entities:
+      - button.living_previous_tuner_preset
+      - button.living_next_tuner_preset
+  - select.living_net_radio_preset
+  - type: buttons
+    entities:
+      - button.living_previous_dab_station
+      - button.living_next_dab_station
+  - switch.living_mute
+  - number.living_volume
+```
+
+Entities that a device does not support (for example the tuner ones on a MusicCast 20) do not exist; remove those rows.
 
 ### Preset numbers
 
@@ -87,9 +116,11 @@ Run `tuner_get_preset_info` or `netusb_get_preset_info` (or look at the attribut
 
 Home Assistant registers an integration's actions once, under one name, for **all** its devices. That is why an action needs a target when you have more than one MusicCast device. You can target:
 
-- the **device** (the picker lists only devices that have this extension),
-- its **`media_player`** from the core MusicCast integration (`media_player.living`; the picker lists only those), or
+- the **`media_player`** of the core MusicCast integration (`media_player.living`),
+- the **device** it belongs to, or
 - an **area, floor or label**: every extended MusicCast device in it is used.
+
+The picker is filtered on MusicCast media players, and Home Assistant applies that filter to devices and areas as well. If you pick a MusicCast device that has no extension set up, the action tells you so.
 
 The target can be left out when only one MusicCast device has this extension.
 
@@ -206,10 +237,22 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Upgrading
 
+- **0.5.0:** *Power* is now a **button** (toggle) instead of a switch; the old `switch.<name>_power` is removed automatically. New buttons for next/previous tuner preset and next/previous DAB station. The action target picker is now filtered on MusicCast media players (the previous `device` filter in the target is no longer supported by Home Assistant).
 - **0.4.0:** new controls: *Power* and *Mute* switches, *Volume* number and *Input source* select.
 - **0.3.1:** the target picker of the actions lists only MusicCast devices and their `media_player` (not every sensor of the extension), and area/floor/label targets work.
 - **0.3.0:** *Radio preset* was renamed to **DAB radio preset**. The existing entity is migrated automatically (`select.<name>_radio_preset` becomes `select.<name>_dab_radio_preset`); update automations or dashboards that refer to the old entity id.
 - Devices that answered HTTP errors for endpoints they do not have used to show *unavailable*; they now keep working.
+
+## Versions and releases
+
+HACS shows the tag of the latest **GitHub release** as the version, in the format `v0.5.0`. To publish a new version: raise `version` in `custom_components/yamaha_musiccast_rest/manifest.json`, commit, then push a tag with the same number:
+
+```bash
+git tag v0.5.1
+git push origin v0.5.1
+```
+
+The *Release* workflow checks that the tag matches the manifest and publishes the release.
 
 ## Notes
 
