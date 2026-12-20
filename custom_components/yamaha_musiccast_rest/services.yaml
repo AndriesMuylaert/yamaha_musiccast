@@ -1,0 +1,282 @@
+# Actions of the Yamaha MusicCast REST extension.
+# Names and descriptions live in strings.json / translations/en.json.
+call_api:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    path:
+      required: true
+      example: tuner/getPlayInfo
+      selector:
+        text: {}
+    params:
+      example:
+        band: dab
+        num: 1
+      selector:
+        object: {}
+get_device_info:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+get_features:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+get_status:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+set_power:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+    power:
+      required: true
+      selector:
+        select:
+          options:
+          - 'on'
+          - standby
+          - toggle
+          mode: dropdown
+set_input:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+    input:
+      required: true
+      example: tuner
+      selector:
+        text: {}
+set_volume:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+    volume:
+      example: 40
+      selector:
+        number:
+          min: 0
+          mode: box
+    direction:
+      selector:
+        select:
+          options:
+          - up
+          - down
+          mode: dropdown
+    step:
+      example: 2
+      selector:
+        number:
+          min: 1
+          mode: box
+set_mute:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+    enable:
+      required: true
+      selector:
+        boolean: {}
+tuner_get_play_info:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+tuner_get_preset_info:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    band:
+      selector:
+        select:
+          options:
+          - dab
+          - fm
+          - am
+          - common
+          mode: dropdown
+tuner_recall_preset:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+    band:
+      selector:
+        select:
+          options:
+          - dab
+          - fm
+          - am
+          - common
+          mode: dropdown
+    num:
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          mode: box
+          max: 999
+    switch_to_tuner:
+      default: false
+      selector:
+        boolean: {}
+tuner_switch_preset:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    direction:
+      required: true
+      selector:
+        select:
+          options:
+          - next
+          - previous
+          mode: dropdown
+tuner_store_preset:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    num:
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          mode: box
+          max: 999
+tuner_set_band:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    band:
+      selector:
+        select:
+          options:
+          - dab
+          - fm
+          - am
+          - common
+          mode: dropdown
+tuner_set_dab_service:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    direction:
+      required: true
+      selector:
+        select:
+          options:
+          - next
+          - previous
+          mode: dropdown
+netusb_get_play_info:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+netusb_set_playback:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    playback:
+      required: true
+      selector:
+        select:
+          options:
+          - play
+          - stop
+          - pause
+          - play_pause
+          - previous
+          - next
+          mode: dropdown
+netusb_recall_preset:
+  target:
+    device:
+      integration: yamaha_musiccast_rest
+  fields:
+    zone:
+      selector:
+        select:
+          options:
+          - main
+          - zone2
+          - zone3
+          - zone4
+          mode: dropdown
+    num:
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          mode: box
+          max: 999

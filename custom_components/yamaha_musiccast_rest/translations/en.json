@@ -1,0 +1,287 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Choose the MusicCast device",
+        "description": "Select the existing Yamaha MusicCast device to extend. The new entities and actions are added to that device and share its name.",
+        "data": {
+          "device_id": "MusicCast device"
+        }
+      },
+      "connection": {
+        "title": "Connection and defaults",
+        "description": "Settings for **{device}**. The IP address of the receiver is taken from the MusicCast integration; change it if needed.",
+        "data": {
+          "host": "IP address",
+          "default_zone": "Default zone",
+          "default_band": "Default tuner band",
+          "scan_interval": "Refresh interval (seconds)",
+          "switch_to_tuner": "Switch to tuner when selecting a preset"
+        },
+        "data_description": {
+          "host": "IP address or host name of the receiver.",
+          "default_zone": "Used by actions when no zone is given.",
+          "default_band": "Used by actions and the preset list when no band is given.",
+          "scan_interval": "How often the current station and preset are read.",
+          "switch_to_tuner": "The 'Radio preset' select first sets the input to tuner."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the receiver's REST API on this address.",
+      "invalid_host": "Enter an IP address or host name only (no http:// and no path).",
+      "unknown": "Unexpected error, see the Home Assistant log."
+    },
+    "abort": {
+      "already_configured": "This MusicCast device already has the REST extension.",
+      "no_musiccast": "Set up the Yamaha MusicCast integration first; this extension adds to an existing MusicCast device.",
+      "unknown_device": "The selected device no longer exists."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Yamaha MusicCast REST extension",
+        "data": {
+          "host": "IP address",
+          "default_zone": "Default zone",
+          "default_band": "Default tuner band",
+          "scan_interval": "Refresh interval (seconds)",
+          "switch_to_tuner": "Switch to tuner when selecting a preset"
+        },
+        "data_description": {
+          "host": "IP address or host name of the receiver.",
+          "default_zone": "Used by actions when no zone is given.",
+          "default_band": "Used by actions and the preset list when no band is given.",
+          "scan_interval": "How often the current station and preset are read.",
+          "switch_to_tuner": "The 'Radio preset' select first sets the input to tuner."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the receiver's REST API on this address.",
+      "invalid_host": "Enter an IP address or host name only (no http:// and no path).",
+      "unknown": "Unexpected error, see the Home Assistant log."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "tuner_band": {
+        "name": "Tuner band"
+      },
+      "tuner_station": {
+        "name": "Tuner station"
+      },
+      "tuner_preset": {
+        "name": "Tuner preset"
+      }
+    },
+    "select": {
+      "radio_preset": {
+        "name": "Radio preset"
+      }
+    }
+  },
+  "services": {
+    "call_api": {
+      "name": "Call any API endpoint",
+      "description": "Send a GET request to any Yamaha Extended Control endpoint and return the JSON answer. The response_code is not checked, so you see the raw answer.",
+      "fields": {
+        "path": {
+          "name": "Path",
+          "description": "Endpoint below /YamahaExtendedControl/v1/, without parameters."
+        },
+        "params": {
+          "name": "Parameters",
+          "description": "Query parameters as key/value pairs."
+        }
+      }
+    },
+    "get_device_info": {
+      "name": "Get device info",
+      "description": "system/getDeviceInfo: model, firmware and API version."
+    },
+    "get_features": {
+      "name": "Get features",
+      "description": "system/getFeatures: zones, inputs, sound programs, tuner bands and preset capacity supported by the receiver."
+    },
+    "get_status": {
+      "name": "Get zone status",
+      "description": "<zone>/getStatus: power, volume, mute, input and sound program.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        }
+      }
+    },
+    "set_power": {
+      "name": "Set power",
+      "description": "<zone>/setPower: switch a zone on, to standby, or toggle it.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        },
+        "power": {
+          "name": "Power",
+          "description": "Requested power state."
+        }
+      }
+    },
+    "set_input": {
+      "name": "Set input",
+      "description": "<zone>/setInput: select an input, for example tuner, net_radio, spotify, hdmi1. See get_features for the list of your receiver.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        },
+        "input": {
+          "name": "Input",
+          "description": "Input ID as used by the receiver."
+        }
+      }
+    },
+    "set_volume": {
+      "name": "Set volume",
+      "description": "<zone>/setVolume: set an absolute volume value, or step up/down. Give either a volume or a direction.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Absolute volume in the receiver's own steps (see get_features / get_status for the range)."
+        },
+        "direction": {
+          "name": "Direction",
+          "description": "Step the volume up or down instead of setting an absolute value."
+        },
+        "step": {
+          "name": "Step",
+          "description": "Number of steps to move when a direction is given."
+        }
+      }
+    },
+    "set_mute": {
+      "name": "Set mute",
+      "description": "<zone>/setMute: mute or unmute a zone.",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        },
+        "enable": {
+          "name": "Mute",
+          "description": "True to mute, false to unmute."
+        }
+      }
+    },
+    "tuner_get_play_info": {
+      "name": "Tuner: get play info",
+      "description": "tuner/getPlayInfo: current band, DAB station name, ensemble, radio text, FM frequency and RDS."
+    },
+    "tuner_get_preset_info": {
+      "name": "Tuner: get preset info",
+      "description": "tuner/getPresetInfo: the stored presets of a band. The slot is the position in the list, starting at 1.",
+      "fields": {
+        "band": {
+          "name": "Band",
+          "description": "Tuner band. Leave empty to use the default band set in the integration (dab)."
+        }
+      }
+    },
+    "tuner_recall_preset": {
+      "name": "Tuner: recall preset",
+      "description": "tuner/recallPreset: play a stored tuner preset (for example your DAB station).",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        },
+        "band": {
+          "name": "Band",
+          "description": "Tuner band. Leave empty to use the default band set in the integration (dab)."
+        },
+        "num": {
+          "name": "Preset number",
+          "description": "Preset slot, counted from 1 in the order of the receiver's preset list."
+        },
+        "switch_to_tuner": {
+          "name": "Switch to tuner first",
+          "description": "Select the tuner input before recalling the preset (use when the receiver may be on another input)."
+        }
+      }
+    },
+    "tuner_switch_preset": {
+      "name": "Tuner: next or previous preset",
+      "description": "tuner/switchPreset: step through the tuner presets.",
+      "fields": {
+        "direction": {
+          "name": "Direction",
+          "description": "Go to the next or the previous entry."
+        }
+      }
+    },
+    "tuner_store_preset": {
+      "name": "Tuner: store preset",
+      "description": "tuner/storePreset: store the station that is playing now in a preset slot.",
+      "fields": {
+        "num": {
+          "name": "Preset number",
+          "description": "Preset slot, counted from 1 in the order of the receiver's preset list."
+        }
+      }
+    },
+    "tuner_set_band": {
+      "name": "Tuner: set band",
+      "description": "tuner/setBand: switch the tuner to DAB, FM or AM.",
+      "fields": {
+        "band": {
+          "name": "Band",
+          "description": "Tuner band. Leave empty to use the default band set in the integration (dab)."
+        }
+      }
+    },
+    "tuner_set_dab_service": {
+      "name": "Tuner: next or previous DAB service",
+      "description": "tuner/setDabService: step through all DAB stations of the ensemble, not only the presets.",
+      "fields": {
+        "direction": {
+          "name": "Direction",
+          "description": "Go to the next or the previous entry."
+        }
+      }
+    },
+    "netusb_get_play_info": {
+      "name": "NetUSB: get play info",
+      "description": "netusb/getPlayInfo: what the network/USB source (Spotify, net radio, ...) is playing."
+    },
+    "netusb_set_playback": {
+      "name": "NetUSB: playback control",
+      "description": "netusb/setPlayback: play, pause, stop, previous or next on the network/USB source.",
+      "fields": {
+        "playback": {
+          "name": "Command",
+          "description": "Playback command."
+        }
+      }
+    },
+    "netusb_recall_preset": {
+      "name": "NetUSB: recall preset",
+      "description": "netusb/recallPreset: play a stored NetUSB preset (net radio favourite, ...).",
+      "fields": {
+        "zone": {
+          "name": "Zone",
+          "description": "Zone to address. Leave empty to use the default zone set in the integration (main)."
+        },
+        "num": {
+          "name": "Preset number",
+          "description": "Preset slot, counted from 1 in the order of the receiver's preset list."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,120 @@
+"""Yamaha MusicCast REST extension.
+
+Adds the receiver's native REST (Yamaha Extended Control) calls to an existing
+Yamaha MusicCast device: tuner/DAB presets, input, power, volume, NetUSB, plus
+a generic ``call_api`` action. Entities and actions are attached to the same
+Home Assistant device as the core MusicCast integration, so they share its name.
+"""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.typing import ConfigType
+
+from .api import MusicCastRestClient
+from .const import (
+    CONF_DEFAULT_BAND,
+    CONF_DEFAULT_ZONE,
+    CONF_DEVICE_ID,
+    CONF_HOST,
+    DEFAULT_BAND,
+    DEFAULT_ZONE,
+    DOMAIN,
+)
+from .coordinator import MusicCastRestCoordinator
+from .services import async_register_services
+
+_LOGGER = logging.getLogger(__name__)
+
+PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.SELECT]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+@dataclass
+class MusicCastRestData:
+    """Runtime data stored on the config entry."""
+
+    client: MusicCastRestClient
+    coordinator: MusicCastRestCoordinator
+    device_info: DeviceInfo
+    device_id: str
+
+    # Live defaults (options can change without recreating the object).
+    entry: ConfigEntry
+
+    @property
+    def default_zone(self) -> str:
+        return self.entry.options.get(CONF_DEFAULT_ZONE, DEFAULT_ZONE)
+
+    @property
+    def default_band(self) -> str:
+        return self.entry.options.get(CONF_DEFAULT_BAND, DEFAULT_BAND)
+
+
+type MusicCastRestConfigEntry = ConfigEntry[MusicCastRestData]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the actions once, independent of config entries."""
+    async_register_services(hass)
+    return True
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: MusicCastRestConfigEntry
+) -> bool:
+    """Set up the extension for one MusicCast device."""
+    device_reg = dr.async_get(hass)
+    device = device_reg.async_get(entry.data[CONF_DEVICE_ID])
+    if device is None:
+        raise ConfigEntryError(
+            "The Yamaha MusicCast device this extension belongs to no longer exists"
+        )
+
+    host = entry.options.get(CONF_HOST, entry.data[CONF_HOST])
+    client = MusicCastRestClient(async_get_clientsession(hass), host)
+
+    coordinator = MusicCastRestCoordinator(hass, entry, client)
+    await coordinator.async_config_entry_first_refresh()
+
+    # Attach to the existing MusicCast device => same name prefix, same device page.
+    device_reg.async_update_device(device.id, add_config_entry_id=entry.entry_id)
+
+    entry.runtime_data = MusicCastRestData(
+        client=client,
+        coordinator=coordinator,
+        device_info=DeviceInfo(
+            identifiers=set(device.identifiers),
+            connections=set(device.connections),
+        ),
+        device_id=device.id,
+        entry=entry,
+    )
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    return True
+
+
+async def async_unload_entry(
+    hass: HomeAssistant, entry: MusicCastRestConfigEntry
+) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_options_updated(
+    hass: HomeAssistant, entry: MusicCastRestConfigEntry
+) -> None:
+    """Reload when the options (host, defaults, interval) change."""
+    await hass.config_entries.async_reload(entry.entry_id)

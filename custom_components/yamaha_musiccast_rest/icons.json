@@ -1,0 +1,76 @@
+{
+  "entity": {
+    "sensor": {
+      "tuner_band": {
+        "default": "mdi:radio-fm"
+      },
+      "tuner_station": {
+        "default": "mdi:radio-tower"
+      },
+      "tuner_preset": {
+        "default": "mdi:format-list-numbered"
+      }
+    },
+    "select": {
+      "radio_preset": {
+        "default": "mdi:radio"
+      }
+    }
+  },
+  "services": {
+    "call_api": {
+      "service": "mdi:api"
+    },
+    "get_device_info": {
+      "service": "mdi:information-outline"
+    },
+    "get_features": {
+      "service": "mdi:format-list-checks"
+    },
+    "get_status": {
+      "service": "mdi:heart-pulse"
+    },
+    "set_power": {
+      "service": "mdi:power"
+    },
+    "set_input": {
+      "service": "mdi:import"
+    },
+    "set_volume": {
+      "service": "mdi:volume-high"
+    },
+    "set_mute": {
+      "service": "mdi:volume-mute"
+    },
+    "tuner_get_play_info": {
+      "service": "mdi:radio-tower"
+    },
+    "tuner_get_preset_info": {
+      "service": "mdi:format-list-numbered"
+    },
+    "tuner_recall_preset": {
+      "service": "mdi:radio"
+    },
+    "tuner_switch_preset": {
+      "service": "mdi:skip-next-circle-outline"
+    },
+    "tuner_store_preset": {
+      "service": "mdi:content-save-outline"
+    },
+    "tuner_set_band": {
+      "service": "mdi:radio-fm"
+    },
+    "tuner_set_dab_service": {
+      "service": "mdi:radio-tower"
+    },
+    "netusb_get_play_info": {
+      "service": "mdi:music-note"
+    },
+    "netusb_set_playback": {
+      "service": "mdi:play-pause"
+    },
+    "netusb_recall_preset": {
+      "service": "mdi:star-circle-outline"
+    }
+  }
+}
