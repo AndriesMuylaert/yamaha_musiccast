@@ -113,6 +113,9 @@
       }
     },
     "select": {
+      "radio_preset": {
+        "name": "Radio preset"
+      },
       "dab_preset": {
         "name": "DAB radio preset"
       },

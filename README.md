@@ -27,6 +27,7 @@ The extension reads `system/getFeatures` when it starts and only creates what th
 
 | Entity | Platform | Needs | Description |
 |---|---|---|---|
+| **Radio preset** | `select` | tuner or network sources | One select for all presets. It follows the active input: on the tuner it lists the presets of the tuned band (DAB or FM, the default band when nothing is tuned), on a network input the NetUSB presets, and on any other input the presets the device can recall. Picking one recalls it (`preset_source` attribute: `dab`, `fm` or `net_radio`) |
 | **DAB radio preset** | `select` | tuner (DAB) | Lists the DAB presets (`1: Joe`, `2: Joe Easy`, …); picking one recalls it |
 | **FM radio preset** | `select` | tuner (FM) | Same for the FM presets. Only created when the receiver answers for the FM band |
 | **Net radio preset** | `select` | network sources | Lists the NetUSB presets (net radio favourites, …); picking one recalls it |
@@ -57,6 +58,7 @@ title: Living
 entities:
   - button.living_power
   - select.living_input_source
+  - select.living_radio_preset
   - select.living_fm_radio_preset
   - select.living_dab_radio_preset
   - type: buttons
@@ -269,6 +271,7 @@ A MusicCast 20 / WX-series speaker has no DAB or FM, so it cannot play a tuner p
 
 ## Upgrading
 
+- **0.8.0:** new **Radio preset** select (`select.<name>_radio_preset`) that follows the active input and shows the DAB, FM or net radio presets. The separate DAB, FM and Net radio preset selects stay available.
 - **0.7.0:** *Mute* is now a **button** that toggles mute (the receiver has no toggle command, so the integration reads the current state first); the old `switch.<name>_mute` is removed automatically.
 - **0.6.1:** the network buttons are reduced to **Net play** and **Net stop**; pause, next and previous did not work on a live radio stream and the disabled duplicates are gone. Leftovers from 0.6.0 are cleaned up automatically, and *Net play* is switched on.
 - **0.5.1:** picking a preset, input or station no longer flips to *unknown* for up to 30 seconds. The select shows your choice at once (for at most 20 s, until the device reports it), and the device is read again 2, 5 and 10 seconds after the command.

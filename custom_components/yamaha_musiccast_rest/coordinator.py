@@ -105,6 +105,32 @@ def current_netusb_preset(data: dict[str, Any] | None) -> int | None:
     return None
 
 
+def radio_source(
+    data: dict[str, Any] | None, *, has_tuner: bool, has_netusb: bool, default_band: str
+) -> tuple[str, str | None] | None:
+    """Which presets the combined *Radio preset* select shows: ``("tuner", band)`` or ``("netusb", None)``.
+
+    It follows the active input: a tuner input shows the presets of the band that is
+    tuned (``default_band`` when the tuner is not playing), a network input the NetUSB
+    presets. On any other input (HDMI, ...) it shows what the device can recall: the
+    tuner presets of the default band, or the NetUSB presets on a device without tuner.
+    """
+    data = data or {}
+    current = (data.get("status") or {}).get("input")
+    kind = (data.get("input_types") or {}).get(current)
+    if kind == "tuner" and has_tuner:
+        play_band = (data.get("play") or {}).get("band")
+        presets = data.get("presets") or {}
+        return "tuner", play_band if play_band in presets else default_band
+    if kind == "netusb" and has_netusb:
+        return "netusb", None
+    if has_tuner:
+        return "tuner", default_band
+    if has_netusb:
+        return "netusb", None
+    return None
+
+
 class MusicCastRestCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Polls what the device supports; one failing endpoint never marks it offline."""
 

@@ -1,6 +1,8 @@
 """Select entities that list the receiver's presets and recall one.
 
 * *DAB radio preset* / *FM radio preset*: tuner presets of each band the device supports.
+* *Radio preset*: one select for all of them; it follows the active input (tuner -> the
+  presets of the tuned band, network input -> the NetUSB presets).
 * *Net radio preset*: NetUSB presets (net radio favourites, ...), on devices with
   network sources. This is the one to use on speakers without a tuner.
 """
@@ -15,7 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import CONF_SWITCH_TO_TUNER, DEFAULT_SWITCH_TO_TUNER, TUNER_PRESET_BANDS
-from .coordinator import current_netusb_preset, current_preset
+from .coordinator import current_netusb_preset, current_preset, radio_source
 from .entity import MusicCastRestEntity
 
 if TYPE_CHECKING:
@@ -29,9 +31,11 @@ async def async_setup_entry(
 ) -> None:
     entities: list[SelectEntity] = []
     data = entry.runtime_data
-    # order: input source, FM presets, DAB presets, net radio presets
+    # order: input source, radio preset, FM presets, DAB presets, net radio presets
     if data.inputs:
         entities.append(MusicCastRestInputSelect(entry))
+    if data.has_tuner or data.has_netusb:
+        entities.append(MusicCastRestRadioPresetSelect(entry))
     if data.has_tuner:
         # bands that answered getPresetInfo; if that could not be probed yet, offer both
         bands = data.coordinator.tuner_bands
@@ -146,6 +150,84 @@ class MusicCastRestNetUsbPresetSelect(_PendingOptionMixin, MusicCastRestEntity, 
             data.client.netusb_recall_preset(data.default_zone, _slot(option)),
             follow_up=True,
         )
+        self._set_pending(option)
+
+
+class MusicCastRestRadioPresetSelect(_PendingOptionMixin, MusicCastRestEntity, SelectEntity):
+    """One preset select for FM, DAB and net radio, depending on the active input."""
+
+    _attr_translation_key = "radio_preset"
+    _pending_source: tuple[str, str | None] | None = None
+
+    def __init__(self, entry: MusicCastRestConfigEntry) -> None:
+        super().__init__(entry, "active_radio_preset")  # not "radio_preset": that was the pre-0.3 DAB select
+
+    @property
+    def _source(self) -> tuple[str, str | None] | None:
+        data = self._entry.runtime_data
+        return radio_source(
+            self.coordinator.data,
+            has_tuner=data.has_tuner,
+            has_netusb=data.has_netusb,
+            default_band=data.default_band,
+        )
+
+    @property
+    def _presets(self) -> list[dict[str, Any]]:
+        source = self._source
+        data = self.coordinator.data or {}
+        if source is None:
+            return []
+        kind, band = source
+        if kind == "netusb":
+            return data.get("netusb_presets", [])
+        return (data.get("presets") or {}).get(band, [])
+
+    @property
+    def options(self) -> list[str]:
+        return [_label(p) for p in self._presets]
+
+    @property
+    def current_option(self) -> str | None:
+        # a pick only counts for the presets it was made on (not after the input changed)
+        if self._pending is not None and self._pending_source != self._source:
+            self._pending = None
+        return super().current_option
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        source = self._source
+        if source is None:
+            return {}
+        kind, band = source
+        return {"preset_source": band if kind == "tuner" else "net_radio"}
+
+    def _actual_option(self) -> str | None:
+        source = self._source
+        if source is None:
+            return None
+        kind, band = source
+        data = self.coordinator.data
+        slot = current_netusb_preset(data) if kind == "netusb" else current_preset(data, band)
+        return next((_label(p) for p in self._presets if p["slot"] == slot), None)
+
+    async def async_select_option(self, option: str) -> None:
+        data = self._entry.runtime_data
+        source = self._source
+        if source is None:
+            raise HomeAssistantError("This device has no presets")
+        kind, band = source
+        slot = _slot(option)
+
+        async def _recall() -> dict[str, Any]:
+            if kind == "netusb":
+                return await data.client.netusb_recall_preset(data.default_zone, slot)
+            if self._entry.options.get(CONF_SWITCH_TO_TUNER, DEFAULT_SWITCH_TO_TUNER):
+                await data.client.set_input(data.default_zone, "tuner")
+            return await data.client.tuner_recall_preset(data.default_zone, band, slot)
+
+        await self.async_command(_recall(), follow_up=True)
+        self._pending_source = source
         self._set_pending(option)
 
 

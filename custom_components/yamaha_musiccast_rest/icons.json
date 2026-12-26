@@ -48,6 +48,9 @@
       }
     },
     "select": {
+      "radio_preset": {
+        "default": "mdi:radio-tower"
+      },
       "dab_preset": {
         "default": "mdi:radio"
       },

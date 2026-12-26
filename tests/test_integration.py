@@ -389,7 +389,8 @@ async def test_old_radio_preset_entity_is_migrated(hass, musiccast_device, recei
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
 
-    assert ent_reg.async_get("select.living_radio_preset") is None
+    # the id is free again for the combined "Radio preset" select (a different entity)
+    assert ent_reg.async_get("select.living_radio_preset").unique_id == f"{entry.entry_id}_active_radio_preset"
     migrated = ent_reg.async_get("select.living_dab_radio_preset")
     assert migrated.unique_id == f"{entry.entry_id}_dab_preset"
     await hass.config_entries.async_unload(entry.entry_id)
@@ -662,4 +663,78 @@ async def test_pending_choice_expires(hass, musiccast_device, receiver, monkeypa
     await entry.runtime_data.coordinator.async_refresh()
     await hass.async_block_till_done()
     assert hass.states.get("select.living_dab_radio_preset").state == "1: Joe"
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+# -------------------------------------------------------- combined radio preset
+async def test_radio_preset_follows_the_active_input(hass, musiccast_device, receiver):
+    entry = await _setup(hass, musiccast_device)
+    radio = "select.living_radio_preset"
+
+    # tuner input, DAB band tuned: the DAB presets
+    state = hass.states.get(radio)
+    assert state.attributes["options"] == ["1: Joe", "2: Joe Easy", "3: Joe Lage Landen"]
+    assert state.state == "1: Joe"
+    assert state.attributes["preset_source"] == "dab"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": radio, "option": "2: Joe Easy"}, blocking=True
+    )
+    assert calls_to(receiver, "main/setInput") == [{"input": "tuner"}]
+    assert calls_to(receiver, "tuner/recallPreset") == [{"zone": "main", "band": "dab", "num": "2"}]
+
+    # network input: the NetUSB presets, recalled with netusb/recallPreset
+    coordinator = entry.runtime_data.coordinator
+    preset = {"slot": 1, "text": "JOE België (Vilvoorde/Dutch)", "band": "net_radio", "number": None}
+    coordinator.async_set_updated_data({**coordinator.data, "netusb_presets": [preset]})
+    coordinator.apply_status(input="net_radio")
+    await hass.async_block_till_done()
+    state = hass.states.get(radio)
+    assert state.attributes["options"] == ["1: JOE België (Vilvoorde/Dutch)"]
+    assert state.attributes["preset_source"] == "net_radio"
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": radio, "option": "1: JOE België (Vilvoorde/Dutch)"},
+        blocking=True,
+    )
+    assert calls_to(receiver, "netusb/recallPreset") == [{"zone": "main", "num": "1"}]
+    assert len(calls_to(receiver, "tuner/recallPreset")) == 1  # still only the DAB one
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_radio_preset_on_a_speaker_without_tuner(hass, musiccast_device, speaker):
+    entry = await _setup(hass, musiccast_device)
+    state = hass.states.get("select.living_radio_preset")
+    assert state.attributes["options"] == ["1: JOE België (Vilvoorde/Dutch)"]
+    assert state.state == "1: JOE België (Vilvoorde/Dutch)"
+    # an input without presets (bluetooth): still the only presets the speaker has
+    entry.runtime_data.coordinator.apply_status(input="bluetooth")
+    await hass.async_block_till_done()
+    assert hass.states.get("select.living_radio_preset").attributes["options"] == [
+        "1: JOE België (Vilvoorde/Dutch)"
+    ]
+    await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_radio_source_resolution():
+    from custom_components.yamaha_musiccast_rest.coordinator import radio_source
+
+    types = {"tuner": "tuner", "net_radio": "netusb", "hdmi1": "none"}
+    data = {"status": {"input": "tuner"}, "input_types": types, "play": {"band": "fm"}, "presets": {"fm": [], "dab": []}}
+    both = {"has_tuner": True, "has_netusb": True, "default_band": "dab"}
+    assert radio_source(data, **both) == ("tuner", "fm")
+    assert radio_source({**data, "play": {}}, **both) == ("tuner", "dab")  # not tuned: default band
+    assert radio_source({**data, "status": {"input": "net_radio"}}, **both) == ("netusb", None)
+    assert radio_source({**data, "status": {"input": "hdmi1"}}, **both) == ("tuner", "dab")
+    assert radio_source({**data, "status": {"input": "hdmi1"}}, has_tuner=False, has_netusb=True, default_band="dab") == ("netusb", None)
+    assert radio_source(None, has_tuner=False, has_netusb=False, default_band="dab") is None
+
+
+async def test_old_dab_migration_does_not_touch_the_radio_preset(hass, musiccast_device, receiver):
+    """The combined select must survive restarts (its id must not match the pre-0.3 migration)."""
+    entry = await _setup(hass, musiccast_device)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("select.living_radio_preset") is not None
+    assert hass.states.get("select.living_dab_radio_preset") is not None
     await hass.config_entries.async_unload(entry.entry_id)
