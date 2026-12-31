@@ -302,6 +302,12 @@ The icon displayed in HACS is fetched directly from GitHub. It will appear once 
 
 **Generated with:** [Claude](https://claude.ai) by [Anthropic](https://www.anthropic.com)
 
+## Support
+
+Do you enjoy this project? You can support me by buying me a coffee ☕ Scan the QR code or click it. Thank you!
+
+[![QR code to buy Andries Muylaert a coffee](docs/buymeacoffee-qr.png)](https://www.buymeacoffee.com/AndriesMuylaert)
+
 ---
 
 *© Andries Muylaert – MIT License*
