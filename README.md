@@ -300,7 +300,7 @@ The icon displayed in HACS is fetched directly from GitHub. It will appear once 
 
 **Author:** [Andries Muylaert](https://github.com/AndriesMuylaert)
 
-**Generated with:** [Claude](https://claude.ai) by [Anthropic](https://www.anthropic.com)
+This integration was made possible with the help of **[Claude](https://claude.ai)** from [Anthropic](https://www.anthropic.com).
 
 ## Support
 
