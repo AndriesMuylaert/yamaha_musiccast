@@ -12,7 +12,7 @@ A HACS custom integration that **extends an existing Yamaha MusicCast device** w
 
 It attaches to the device you already have, so entities share its name (for example `sensor.living_tuner_station`).
 
-> Not affiliated with Yamaha. *Yamaha* and *MusicCast* are trademarks of Yamaha Corporation. The icon in this repository is an original, generic image.
+> *Yamaha* and *MusicCast* are trademarks or registered trademarks of Yamaha Corporation. This integration is an independent project and is not affiliated with or endorsed by Yamaha. Use it at your own risk. The icon in this repository is an original, generic image.
 
 ## Features
 
